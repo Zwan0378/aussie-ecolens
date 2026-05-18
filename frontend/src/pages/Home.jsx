@@ -7,7 +7,7 @@ import '../styles/home.css'
 
 function Home() {
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeQuery, setActiveQuery] = useState('') 
+  const [activeQuery, setActiveQuery] = useState('')
   const [media, setMedia] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -15,6 +15,14 @@ function Home() {
   useEffect(() => {
     loadRecent()
   }, [])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      runSearch(searchQuery)
+    }, 350)
+
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   const loadRecent = () => {
     setLoading(true)
@@ -29,11 +37,16 @@ function Home() {
       .finally(() => setLoading(false))
   }
 
-  const handleSearch = async () => {
-    const q = searchQuery.trim()
+  const handleDelete = (deletedId) => {
+    setMedia((prev) => prev.filter((item) => item.id !== deletedId))
+  }
+
+  const runSearch = async (rawQuery) => {
+    const q = rawQuery.trim()
 
     if (!q) {
       setActiveQuery('')
+      setError('')
       loadRecent()
       return
     }
@@ -77,7 +90,6 @@ function Home() {
       <Nav
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
-        onSearchSubmit={handleSearch}
       />
 
       <main className="container page-top">
@@ -96,7 +108,7 @@ function Home() {
             Loading...
           </div>
         ) : (
-          <MediaGrid media={media} />
+          <MediaGrid media={media} onDelete={handleDelete} />
         )}
 
         <footer className="footer">

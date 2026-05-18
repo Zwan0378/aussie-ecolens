@@ -1,7 +1,7 @@
 import { useAuth } from 'react-oidc-context'
 import { cognitoDomain, cognitoConfig } from '../config'
 
-function Nav({ searchValue, onSearchChange, onSearchSubmit }) {
+function Nav({ searchValue, onSearchChange }) {
   const auth = useAuth()
 
   const handleSignOut = () => {
@@ -15,12 +15,6 @@ function Nav({ searchValue, onSearchChange, onSearchSubmit }) {
 
   const email = auth.user?.profile.email || ''
   const initials = email.slice(0, 2).toUpperCase()
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      onSearchSubmit()
-    }
-  }
 
   return (
     <nav className="nav">
@@ -49,7 +43,6 @@ function Nav({ searchValue, onSearchChange, onSearchSubmit }) {
             placeholder='Search species or {"koala": 2}'
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            onKeyDown={handleKeyDown}
           />
         </div>
 
