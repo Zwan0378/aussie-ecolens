@@ -1,88 +1,45 @@
-import { useAuth } from 'react-oidc-context'
-import { cognitoDomain, cognitoConfig } from '../config'
+import { useState } from 'react'
+import Nav from '../components/Nav'
+import UploadBand from '../components/UploadBand'
+import MediaGrid from '../components/MediaGrid'
+import { mockMedia } from '../data/mockMedia'
+import '../styles/home.css'
 
 function Home() {
-  const auth = useAuth()
+  const [searchQuery, setSearchQuery] = useState('')
 
-  const handleSignOut = () => {
-    auth.removeUser()
-    const logoutUrl =
-      `${cognitoDomain}/logout` +
-      `?client_id=${cognitoConfig.client_id}` +
-      `&logout_uri=${encodeURIComponent(cognitoConfig.post_logout_redirect_uri)}`
-    window.location.href = logoutUrl
+  const getSectionTitle = () => {
+    const q = searchQuery.trim()
+    if (!q) return 'Recent observations'
+    if (q.startsWith('{')) return 'Tag search results'
+    return `Results for "${q}"`
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: '#F5F1EA',
-        padding: 40,
-        fontFamily: 'system-ui, sans-serif',
-        color: '#1A1815',
-      }}
-    >
-      <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-        <header
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 40,
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: 24 }}>Aussie EcoLens</h1>
-          <button
-            onClick={handleSignOut}
-            style={{
-              padding: '10px 20px',
-              background: '#FFFFFF',
-              color: '#1A1815',
-              border: '1px solid rgba(26, 24, 21, 0.18)',
-              borderRadius: 999,
-              fontSize: 14,
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
-          >
-            Sign out
-          </button>
+    <div className="home-page">
+      <Nav />
+
+      <main className="container page-top">
+        <UploadBand />
+
+        <header className="section-header">
+          <h2 className="section-title">{getSectionTitle()}</h2>
         </header>
 
-        <div
-          style={{
-            background: '#FFFFFF',
-            padding: 32,
-            borderRadius: 18,
-            border: '1px solid rgba(26, 24, 21, 0.08)',
-          }}
-        >
-          <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>
-            Welcome, {auth.user?.profile.email}
-          </h2>
-          <p style={{ margin: '0 0 12px', color: '#5C564E', fontSize: 14 }}>
-            You are now signed in. Below is your authentication info (for debugging only — will be hidden in production).
-          </p>
-          <details style={{ marginTop: 16 }}>
-            <summary style={{ cursor: 'pointer', color: '#5C564E', fontSize: 13 }}>
-              Show ID token
-            </summary>
-            <pre
-              style={{
-                background: '#F5F1EA',
-                padding: 12,
-                borderRadius: 8,
-                fontSize: 11,
-                overflow: 'auto',
-                marginTop: 8,
-              }}
-            >
-              {auth.user?.id_token}
-            </pre>
-          </details>
-        </div>
-      </div>
+        <MediaGrid media={mockMedia} />
+
+        <footer className="footer">
+          <div className="footer-brand">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6.5 6.5h.01" />
+              <path d="M17.5 6.5h.01" />
+              <path d="M12 16c-3 0-5-2-5-4.5 0-1.5 1-2.5 2-2.5s1.5.5 3 .5 2-.5 3-.5 2 1 2 2.5c0 2.5-2 4.5-5 4.5" />
+            </svg>
+            Aussie EcoLens · FIT5225 2026 S1
+          </div>
+          <div>Multi-cloud · AWS + GCP · Serverless</div>
+        </footer>
+      </main>
     </div>
   )
 }
