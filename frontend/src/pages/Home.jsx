@@ -1,23 +1,84 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Nav from '../components/Nav'
 import UploadBand from '../components/UploadBand'
 import MediaGrid from '../components/MediaGrid'
-import { mockMedia } from '../data/mockMedia'
+import { api } from '../api/client'
 import '../styles/home.css'
 
 function Home() {
   const [searchQuery, setSearchQuery] = useState('')
+  const [activeQuery, setActiveQuery] = useState('') 
+  const [media, setMedia] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    loadRecent()
+  }, [])
+
+  const loadRecent = () => {
+    setLoading(true)
+    setError('')
+    api
+      .listRecent()
+      .then((data) => setMedia(data))
+      .catch((err) => {
+        console.error(err)
+        setError('Failed to load media.')
+      })
+      .finally(() => setLoading(false))
+  }
+
+  const handleSearch = async () => {
+    const q = searchQuery.trim()
+
+    if (!q) {
+      setActiveQuery('')
+      loadRecent()
+      return
+    }
+
+    setLoading(true)
+    setError('')
+    setActiveQuery(q)
+
+    try {
+      let result
+      if (q.startsWith('{')) {
+        let tags
+        try {
+          tags = JSON.parse(q)
+        } catch {
+          setError('Invalid JSON format. Example: {"koala": 2}')
+          setLoading(false)
+          return
+        }
+        result = await api.searchByTags(tags)
+      } else {
+        result = await api.searchBySpecies(q)
+      }
+      setMedia(result || [])
+    } catch (err) {
+      console.error(err)
+      setError('Search failed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const getSectionTitle = () => {
-    const q = searchQuery.trim()
-    if (!q) return 'Recent observations'
-    if (q.startsWith('{')) return 'Tag search results'
-    return `Results for "${q}"`
+    if (!activeQuery) return 'Recent observations'
+    if (activeQuery.startsWith('{')) return 'Tag search results'
+    return `Results for "${activeQuery}"`
   }
 
   return (
     <div className="home-page">
-      <Nav />
+      <Nav
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSearchSubmit={handleSearch}
+      />
 
       <main className="container page-top">
         <UploadBand />
@@ -26,7 +87,17 @@ function Home() {
           <h2 className="section-title">{getSectionTitle()}</h2>
         </header>
 
-        <MediaGrid media={mockMedia} />
+        {error ? (
+          <div style={{ padding: '60px 0', textAlign: 'center', color: '#A32D2D' }}>
+            {error}
+          </div>
+        ) : loading ? (
+          <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-muted)' }}>
+            Loading...
+          </div>
+        ) : (
+          <MediaGrid media={media} />
+        )}
 
         <footer className="footer">
           <div className="footer-brand">

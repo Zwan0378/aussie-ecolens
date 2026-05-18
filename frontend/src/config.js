@@ -18,4 +18,10 @@ export const API_BASE = {
   GCP: "", 
 };
 
+// export const API_BASE = {
+//   AWS: "",  
+//   GCP: "",                  
+// }
+
+
 export const USE_MOCK = true;
