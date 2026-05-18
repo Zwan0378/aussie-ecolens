@@ -1,8 +1,11 @@
 import { useState, useRef } from 'react'
+import { api } from '../api/client'
+import { USE_MOCK } from '../config'
 
 function UploadBand() {
   const [isUploading, setIsUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState('')
   const fileInputRef = useRef(null)
 
   const handleOpen = () => setIsUploading(true)
@@ -10,6 +13,7 @@ function UploadBand() {
     e.preventDefault()
     e.stopPropagation()
     setIsUploading(false)
+    setUploadProgress('')
   }
 
   const handleDragOver = (e) => {
@@ -30,16 +34,52 @@ function UploadBand() {
     setIsDragging(false)
     const files = e.dataTransfer.files
     if (files.length) {
-      // TODO
-      console.log('Dropped files:', files)
+      uploadFiles(files)
     }
   }
 
   const handleFileChange = (e) => {
     if (e.target.files.length) {
-      // TODO
-      console.log('Selected files:', e.target.files)
+      uploadFiles(e.target.files)
     }
+  }
+
+  const uploadFiles = async (files) => {
+    for (const file of files) {
+      try {
+        setUploadProgress(`Getting upload URL for ${file.name}...`)
+
+        const { uploadUrl, key } = await api.getUploadUrl({
+          filename: file.name,
+          contentType: file.type,
+        })
+
+        setUploadProgress(`Uploading ${file.name}...`)
+
+        const res = await fetch(uploadUrl, {
+          method: 'PUT',
+          body: file,
+          headers: {
+            'Content-Type': file.type,
+          },
+        })
+
+        if (!res.ok) {
+          throw new Error(`S3 upload failed: ${res.status}`)
+        }
+
+        setUploadProgress(`✓ Uploaded ${file.name}`)
+        console.log('Uploaded:', { filename: file.name, key })
+      } catch (err) {
+        console.error('Upload error:', err)
+        setUploadProgress(`✗ Failed: ${err.message}`)
+      }
+    }
+
+    setTimeout(() => {
+      setIsUploading(false)
+      setUploadProgress('')
+    }, 2000)
   }
 
   return (
@@ -89,9 +129,13 @@ function UploadBand() {
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
           </span>
-          <div className="dropzone-title">Drop files here</div>
+          <div className="dropzone-title">
+            {uploadProgress || 'Drop files here'}
+          </div>
           <div className="dropzone-hint">
-            or <span className="dropzone-browse">browse</span> · JPG · PNG · MP4 · auto-tagged on upload
+            {!uploadProgress && (
+              <>or <span className="dropzone-browse">browse</span> · JPG · PNG · MP4 · auto-tagged on upload</>
+            )}
           </div>
         </label>
       </div>

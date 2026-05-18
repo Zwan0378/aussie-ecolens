@@ -78,11 +78,11 @@ const realApi = {
       body: JSON.stringify({ urls }),
     }),
 
-  getUploadUrl: ({ filename, checksum }) =>
-    apiCall('/aws/upload/presigned', {
-      method: 'POST',
-      body: JSON.stringify({ filename, checksum }),
-    }),
+  getUploadUrl: ({ filename, contentType }) =>
+  apiCall(API_BASE.AWS + '/', {
+    method: 'POST',
+    body: JSON.stringify({ filename, contentType }),
+  }),
 
   getSubscriptions: () => apiCall('/gcp/subscriptions'),
 
