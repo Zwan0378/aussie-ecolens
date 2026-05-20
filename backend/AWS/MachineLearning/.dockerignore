@@ -1,0 +1,10 @@
+venv/
+*.pt
+images/
+images_all/
+images_backup/
+cropped_images/
+*.json
+test_local.py
+__pycache__/
+mg_detections.json
