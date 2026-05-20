@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../api/client'
 
 function MediaCard({ media, onDelete, onUpdate }) {
@@ -11,8 +12,20 @@ function MediaCard({ media, onDelete, onUpdate }) {
   const [newTagName, setNewTagName] = useState('')
   const [newTagCount, setNewTagCount] = useState(1)
   const [saving, setSaving] = useState(false)
+  const [showLightbox, setShowLightbox] = useState(false)
+  const [fullUrl, setFullUrl] = useState(null)
+  const [lightboxLoading, setLightboxLoading] = useState(false)
   const deleteBtnRef = useRef(null)
   const editBtnRef = useRef(null)
+
+  useEffect(() => {
+    if (!showLightbox) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowLightbox(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showLightbox])
 
   const computeOrigin = (ref) => {
     if (!ref.current) return {}
@@ -95,8 +108,19 @@ function MediaCard({ media, onDelete, onUpdate }) {
     setShowConfirm(false)
   }
 
-  const handleClick = () => {
-    console.log('Open:', media.id)
+  const handleOpenLightbox = async () => {
+    setShowLightbox(true)
+    setLightboxLoading(true)
+    setFullUrl(null)
+    try {
+      const res = await api.searchByThumbnail(media.thumbnail)
+      setFullUrl(res?.url || media.url)
+    } catch (err) {
+      console.error(err)
+      setFullUrl(media.url)
+    } finally {
+      setLightboxLoading(false)
+    }
   }
 
   const tagEntries = Object.entries(media.tags).sort(([, a], [, b]) => b - a)
@@ -106,10 +130,9 @@ function MediaCard({ media, onDelete, onUpdate }) {
     <>
       <article
         className="card"
-        onClick={handleClick}
         style={{ opacity: deleting ? 0.5 : 1, pointerEvents: deleting ? 'none' : 'auto' }}
       >
-        <div className="card-media">
+        <div className="card-media" onClick={handleOpenLightbox}>
           <img src={media.thumbnail} alt={media.alt} loading="lazy" />
           <div className="card-tags">
             {tagEntries.map(([name, count]) => (
@@ -222,6 +245,35 @@ function MediaCard({ media, onDelete, onUpdate }) {
           </div>
         </div>
       )}
+
+      {showLightbox &&
+        createPortal(
+          <div className="lightbox-overlay" onClick={() => setShowLightbox(false)}>
+            <button className="lightbox-close" onClick={() => setShowLightbox(false)} aria-label="Close">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+            <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
+              {lightboxLoading || !fullUrl ? (
+                <div className="lightbox-loading">Loading full image...</div>
+              ) : (
+                <>
+                  <img className="lightbox-img" src={fullUrl} alt={media.alt} />
+                  <div className="lightbox-tags">
+                    {tagEntries.map(([name, count]) => (
+                      <span key={name} className="lightbox-tag">
+                        {name} · {count}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   )
 }
