@@ -1,6 +1,6 @@
 import MediaCard from './MediaCard'
 
-function MediaGrid({ media, onDelete }) {
+function MediaGrid({ media, onDelete, onUpdate }) {
   if (!media || media.length === 0) {
     return (
       <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-muted)' }}>
@@ -12,7 +12,7 @@ function MediaGrid({ media, onDelete }) {
   return (
     <div className="grid">
       {media.map((item) => (
-        <MediaCard key={item.id} media={item} onDelete={onDelete} />
+        <MediaCard key={item.id} media={item} onDelete={onDelete} onUpdate={onUpdate} />
       ))}
     </div>
   )

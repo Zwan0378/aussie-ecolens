@@ -602,3 +602,172 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* ─── Edit Tags Modal ─── */
+.btn-pill-primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(47, 93, 62, 0.28);
+}
+.btn-pill-primary:hover {
+  background: #DCE8DE;
+  border-color: rgba(47, 93, 62, 0.4);
+}
+.btn-pill-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.edit-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  min-height: 36px;
+}
+
+.edit-tags-empty {
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.edit-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.edit-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  transition: background 0.15s var(--ease);
+}
+.edit-tag-remove:hover {
+  background: rgba(47, 93, 62, 0.18);
+}
+
+.edit-tag-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.edit-input {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--bg-elevated);
+  transition: border-color 0.15s var(--ease);
+}
+.edit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.edit-input-name {
+  flex: 1;
+}
+.edit-input-count {
+  width: 72px;
+  text-align: center;
+}
+
+.edit-add-btn {
+  flex-shrink: 0;
+}
+
+/* ─── Subscription button ─── */
+.btn-subscribe {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 16px;
+  margin-right: 6px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.btn-subscribe:hover {
+  border-color: var(--line-strong);
+  background: var(--bg);
+}
+
+/* ─── Subscription popover ─── */
+.subs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: transparent;
+}
+
+.subs-popover {
+  position: fixed;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 28px 28px 22px;
+  box-shadow: 0 24px 64px -16px rgba(26, 24, 21, 0.32);
+  transform-origin: top right;
+  animation: popover-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes popover-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.nav-img-search {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.nav-img-search:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}

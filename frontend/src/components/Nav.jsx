@@ -1,8 +1,29 @@
+import { useState, useRef } from 'react'
 import { useAuth } from 'react-oidc-context'
 import { cognitoDomain, cognitoConfig } from '../config'
+import SubscriptionModal from './SubscriptionModal'
 
-function Nav({ searchValue, onSearchChange }) {
+function Nav({ searchValue, onSearchChange, onImageSearch }) {
   const auth = useAuth()
+  const [showSubs, setShowSubs] = useState(false)
+  const [anchorRect, setAnchorRect] = useState(null)
+  const subsBtnRef = useRef(null)
+  const fileInputRef = useRef(null)
+
+  const handleOpenSubs = () => {
+    if (subsBtnRef.current) {
+      setAnchorRect(subsBtnRef.current.getBoundingClientRect())
+    }
+    setShowSubs(true)
+  }
+
+  const handleImagePick = (e) => {
+    const file = e.target.files?.[0]
+    if (file && onImageSearch) {
+      onImageSearch(file)
+    }
+    e.target.value = ''
+  }
 
   const handleSignOut = () => {
     auth.removeUser()
@@ -44,9 +65,35 @@ function Nav({ searchValue, onSearchChange }) {
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
           />
+          <button
+            className="nav-img-search"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Search by image"
+            title="Search by image"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={handleImagePick}
+          />
         </div>
 
         <div className="nav-actions">
+          <button ref={subsBtnRef} className="btn-subscribe" onClick={handleOpenSubs}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            Subscription
+          </button>
           <div className="avatar" title={email}>{initials}</div>
           <button className="btn-logout" onClick={handleSignOut} aria-label="Log out">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -58,6 +105,8 @@ function Nav({ searchValue, onSearchChange }) {
           </button>
         </div>
       </div>
+
+      {showSubs && <SubscriptionModal anchorRect={anchorRect} onClose={() => setShowSubs(false)} />}
     </nav>
   )
 }

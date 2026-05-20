@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Nav from '../components/Nav'
 import UploadBand from '../components/UploadBand'
 import MediaGrid from '../components/MediaGrid'
@@ -11,6 +11,8 @@ function Home() {
   const [media, setMedia] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [imageSearch, setImageSearch] = useState(false)
+  const imageModeRef = useRef(false)
 
   useEffect(() => {
     loadRecent()
@@ -18,6 +20,7 @@ function Home() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      if (imageModeRef.current) return
       runSearch(searchQuery)
     }, 350)
 
@@ -39,6 +42,38 @@ function Home() {
 
   const handleDelete = (deletedId) => {
     setMedia((prev) => prev.filter((item) => item.id !== deletedId))
+  }
+
+  const handleUpdate = (updatedMedia) => {
+    setMedia((prev) =>
+      prev.map((item) => (item.id === updatedMedia.id ? updatedMedia : item))
+    )
+  }
+
+  const handleSearchChange = (val) => {
+    imageModeRef.current = false
+    setImageSearch(false)
+    setSearchQuery(val)
+  }
+
+  const handleImageSearch = async (file) => {
+    imageModeRef.current = true
+    setImageSearch(true)
+    setSearchQuery('')
+    setActiveQuery('')
+    setLoading(true)
+    setError('')
+    try {
+      const formData = new FormData()
+      formData.append('image', file)
+      const result = await api.searchByImage(formData)
+      setMedia(result || [])
+    } catch (err) {
+      console.error(err)
+      setError('Image search failed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const runSearch = async (rawQuery) => {
@@ -80,6 +115,7 @@ function Home() {
   }
 
   const getSectionTitle = () => {
+    if (imageSearch) return 'Similar observations'
     if (!activeQuery) return 'Recent observations'
     if (activeQuery.startsWith('{')) return 'Tag search results'
     return `Results for "${activeQuery}"`
@@ -89,7 +125,8 @@ function Home() {
     <div className="home-page">
       <Nav
         searchValue={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleSearchChange}
+        onImageSearch={handleImageSearch}
       />
 
       <main className="container page-top">
@@ -108,7 +145,7 @@ function Home() {
             Loading...
           </div>
         ) : (
-          <MediaGrid media={media} onDelete={handleDelete} />
+          <MediaGrid media={media} onDelete={handleDelete} onUpdate={handleUpdate} />
         )}
 
         <footer className="footer">
