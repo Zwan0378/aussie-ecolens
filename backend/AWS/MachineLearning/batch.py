@@ -164,11 +164,11 @@ def classify_image(image_path):
 
     img = Image.open(image_path).convert("RGB")
 
-    # show the image
-    plt.imshow(img)
-    plt.axis('off')
-    plt.title(image_path)
-    plt.show()
+   # show the image
+    # plt.imshow(img)
+    # plt.axis('off')
+    # plt.title(image_path)
+    # plt.show()
 
     img = transform(img)           # -> C,H,W
     img = img.unsqueeze(0)         # -> B,C,H,W
@@ -193,6 +193,5 @@ def classify_image(image_path):
     print(f"Species: {classes[best_idx]}")
     print(f"Confidence: {probs[best_idx]:.4f}")
 
-TEST_IMAGE_PATH = "./cropped_images/Alectura_lathami_1-0.JPG"
-
+TEST_IMAGE_PATH = "./cropped_images/Sus_scrofa_1-0.JPG"
 classify_image(TEST_IMAGE_PATH)

@@ -1,5 +1,5 @@
 # Input / output paths
-INPUT_DIR: "/images/"
+INPUT_DIR: "./images/"
 MD_FILE: "mg_detections.json"
 SNIP_DIR: "cropped_images"
 
