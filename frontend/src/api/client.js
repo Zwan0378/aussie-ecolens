@@ -1,7 +1,5 @@
-
 import { USE_MOCK, API_BASE, cognitoConfig } from '../config'
 import { mockApi } from './mockApi'
-
 
 function getIdToken() {
   const key = `oidc.user:${cognitoConfig.authority}:${cognitoConfig.client_id}`
@@ -14,13 +12,23 @@ function getIdToken() {
   }
 }
 
+function getUserEmail() {
+  const token = getIdToken()
+  if (!token) return null
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    return payload.email || null
+  } catch {
+    return null
+  }
+}
+
 async function apiCall(endpoint, options = {}) {
   const token = getIdToken()
   if (!token) {
     window.location.href = '/login'
     return
   }
-
 
   const base = endpoint.startsWith('/aws') ? API_BASE.AWS : API_BASE.GCP
   const url = endpoint.startsWith('http') ? endpoint : `${base}${endpoint}`
@@ -49,8 +57,8 @@ async function apiCall(endpoint, options = {}) {
 
   return res.json()
 }
-const realApi = {
 
+const realApi = {
   searchByTags: (tags) =>
     apiCall('/gcp/query/tags', { method: 'POST', body: JSON.stringify(tags) }),
 
@@ -79,17 +87,21 @@ const realApi = {
     }),
 
   getUploadUrl: ({ filename, contentType }) =>
-  apiCall(API_BASE.AWS + '/', {
-    method: 'POST',
-    body: JSON.stringify({ filename, contentType }),
-  }),
+    apiCall(API_BASE.AWS + '/', {
+      method: 'POST',
+      body: JSON.stringify({ filename, contentType }),
+    }),
 
-  getSubscriptions: () => apiCall('/gcp/subscriptions'),
+  getSubscriptions: () =>
+    apiCall(API_BASE.AWS_SUBS + '/', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'get', email: getUserEmail() }),
+    }),
 
   updateSubscriptions: (tags) =>
-    apiCall('/gcp/subscriptions', {
+    apiCall(API_BASE.AWS_SUBS + '/', {
       method: 'POST',
-      body: JSON.stringify({ tags }),
+      body: JSON.stringify({ action: 'update', email: getUserEmail(), tags }),
     }),
 
   listRecent: () => apiCall('/gcp/media/recent'),

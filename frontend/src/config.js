@@ -1,7 +1,3 @@
-// Configuration is loaded from environment variables (Vite).
-// Each team member sets their own values in `.env.local` (not committed to git).
-// See `.env.example` for the template.
-
 export const cognitoConfig = {
   authority: import.meta.env.VITE_COGNITO_AUTHORITY,
   client_id: import.meta.env.VITE_COGNITO_CLIENT_ID,
@@ -16,6 +12,7 @@ export const cognitoDomain = import.meta.env.VITE_COGNITO_DOMAIN;
 
 export const API_BASE = {
   AWS: import.meta.env.VITE_AWS_API_BASE,
+  AWS_SUBS: import.meta.env.VITE_AWS_SUBS_API_BASE,
   GCP: import.meta.env.VITE_GCP_API_BASE,
 };
 

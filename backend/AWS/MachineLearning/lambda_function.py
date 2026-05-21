@@ -1,7 +1,11 @@
 import os
+os.environ['MPLCONFIGDIR'] = '/tmp'
+
 import json
 import urllib.parse
+import hashlib
 import boto3
+import cv2
 import torch
 import torchvision.transforms as transforms
 from pathlib import Path
@@ -10,14 +14,19 @@ import numpy as np
 from megadetector.detection import run_detector_batch
 
 MODELS_BUCKET = os.environ.get('MODELS_BUCKET', 'ecolens-models-zifan-2026')
+THUMBNAILS_BUCKET = os.environ.get('THUMBNAILS_BUCKET', 'ecolens-thumbnails-zifan-2026')
+SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:162923527008:ecolens-notifications')
 DETECTOR_KEY = os.environ.get('DETECTOR_KEY', 'mdv5a.pt')
 CLASSIFIER_KEY = os.environ.get('CLASSIFIER_KEY', 'model.pt')
 CONF_THRESH = float(os.environ.get('LOWER_CONF', '0.05'))
 SNIP_SIZE = int(os.environ.get('SNIP_SIZE', '600'))
+THUMB_SIZE = int(os.environ.get('THUMB_SIZE', '512'))
+VIDEO_EXTS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v'}
 
 CLASSES = ['Alectura_lathami', 'Antechinus_agilis', 'Bos_taurus', 'Burhinus_grallarius', 'Canis_familiaris', 'Chalcophaps_longirostris', 'Colluricincla_harmonica', 'Corcorax_melanorhamphos', 'Dacelo_novaeguineae', 'Dama_dama', 'Eopsaltria_australis', 'Felis_catus', 'Geopelia_humeralis', 'Gymnorhina_tibicen', 'Homo_sapiens', 'Isoodon_macrourus', 'Lepus_europaeus', 'Macropus_giganteus', 'Menura_novaehollandiae', 'Mus_musculus', 'Oryctolagus_cuniculus', 'Perameles_nasuta', 'Pitta_versicolor', 'Rattus', 'Rattus_fuscipes', 'Rattus_rattus', 'Strepera_graculina', 'Sus_scrofa', 'Tachyglossus_aculeatus', 'Thylogale_stigmatica', 'Trichosurus_caninus', 'Trichosurus_cunninghami', 'Trichosurus_vulpecula', 'Varanus_varius', 'Vombatus_ursinus', 'Vulpes_vulpes', 'Wallabia_bicolor', 'Canis_dingo', 'Capra_hircus', 'Casuarius_casuarius', 'Heteromyias_cinereifrons', 'Hypsiprymnodon_moschatus', 'Megapodius_reinwardt', 'Notamacropus_rufogriseus', 'Orthonyx_spaldingii', 'Uromys_caudimaculatus']
 
 s3 = boto3.client('s3')
+sns = boto3.client('sns')
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -58,9 +67,59 @@ def _get_classifier():
     return _classifier
 
 
+def compute_md5(file_path):
+    h = hashlib.md5()
+    with open(file_path, 'rb') as f:
+        for chunk in iter(lambda: f.read(8192), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def is_duplicate(md5):
+    marker_key = f'dedup/{md5}'
+    try:
+        s3.head_object(Bucket=THUMBNAILS_BUCKET, Key=marker_key)
+        return True
+    except Exception:
+        return False
+
+
+def mark_processed(md5, original_key):
+    marker_key = f'dedup/{md5}'
+    s3.put_object(Bucket=THUMBNAILS_BUCKET, Key=marker_key, Body=original_key.encode('utf-8'))
+
+
+def generate_thumbnail(image_path, original_key):
+    img = Image.open(image_path).convert('RGB')
+    img.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.BILINEAR)
+
+    base = os.path.basename(original_key)
+    stem = os.path.splitext(base)[0]
+    thumb_key = f'thumbnails/{stem}.jpg'
+    thumb_path = f'/tmp/thumb_{stem}.jpg'
+
+    img.save(thumb_path, 'JPEG', quality=85)
+    s3.upload_file(thumb_path, THUMBNAILS_BUCKET, thumb_key)
+    print(f'Thumbnail uploaded to s3://{THUMBNAILS_BUCKET}/{thumb_key}')
+
+    if os.path.exists(thumb_path):
+        os.remove(thumb_path)
+
+    return thumb_key
+
+
+def classify_crop(crop):
+    t = transform(crop).unsqueeze(0).permute(0, 2, 3, 1).to(DEVICE)
+    with torch.no_grad():
+        logits = _get_classifier()(t)
+        probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
+    best_idx = int(np.argmax(probs))
+    return CLASSES[best_idx], float(probs[best_idx])
+
+
 def detect_and_classify(image_path):
     detector_path = _get_detector_path()
-    classifier = _get_classifier()
+    _get_classifier()
 
     results = run_detector_batch.load_and_run_detector_batch(
         image_file_names=[image_path],
@@ -84,19 +143,75 @@ def detect_and_classify(image_path):
             crop = img.crop((int(x * W), int(y * H), int((x + w) * W), int((y + h) * H)))
             crop = crop.resize((SNIP_SIZE, SNIP_SIZE), Image.BILINEAR)
 
-            t = transform(crop).unsqueeze(0).permute(0, 2, 3, 1).to(DEVICE)
-            with torch.no_grad():
-                logits = classifier(t)
-                probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
-
-            best_idx = int(np.argmax(probs))
+            species, confidence = classify_crop(crop)
             species_found.append({
-                'species': CLASSES[best_idx],
-                'confidence': float(probs[best_idx]),
+                'species': species,
+                'confidence': confidence,
                 'detection_conf': float(detection['conf']),
             })
 
     return species_found
+
+
+def extract_video_frames(video_path):
+    frames = []
+    cap = cv2.VideoCapture(video_path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25
+    frame_interval = int(fps)
+    idx = 0
+    saved = 0
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+        if idx % frame_interval == 0:
+            frame_path = f'/tmp/frame_{saved}.jpg'
+            cv2.imwrite(frame_path, frame)
+            frames.append(frame_path)
+            saved += 1
+        idx += 1
+
+    cap.release()
+    print(f'Extracted {len(frames)} frames from video')
+    return frames
+
+
+def process_video(video_path):
+    frames = extract_video_frames(video_path)
+    merged = {}
+
+    for frame_path in frames:
+        results = detect_and_classify(frame_path)
+        for r in results:
+            sp = r['species']
+            if sp not in merged or r['confidence'] > merged[sp]['confidence']:
+                merged[sp] = r
+        if os.path.exists(frame_path):
+            os.remove(frame_path)
+
+    return list(merged.values())
+
+
+def publish_notifications(species_list, key):
+    seen = set()
+    for r in species_list:
+        sp = r['species']
+        if sp in seen:
+            continue
+        seen.add(sp)
+        try:
+            sns.publish(
+                TopicArn=SNS_TOPIC_ARN,
+                Subject=f'New observation: {sp}',
+                Message=f'A new file tagged with species "{sp}" was added to EcoLens.\n\nFile: {key}\nConfidence: {r["confidence"]:.2f}',
+                MessageAttributes={
+                    'species': {'DataType': 'String', 'StringValue': sp}
+                },
+            )
+            print(f'Published notification for species: {sp}')
+        except Exception as e:
+            print(f'Failed to publish notification for {sp}: {e}')
 
 
 def lambda_handler(event, context):
@@ -104,21 +219,53 @@ def lambda_handler(event, context):
         record = event['Records'][0]
         bucket = record['s3']['bucket']['name']
         key = urllib.parse.unquote_plus(record['s3']['object']['key'])
+
+        if key.endswith('/') or os.path.basename(key) == '':
+            print(f'Skipping folder placeholder: {key}')
+            return {'statusCode': 200, 'body': json.dumps({'skipped': key})}
+
         print(f'Processing s3://{bucket}/{key}')
 
-        local_image = f'/tmp/{os.path.basename(key)}'
-        s3.download_file(bucket, key, local_image)
+        local_file = f'/tmp/{os.path.basename(key)}'
+        s3.download_file(bucket, key, local_file)
 
-        species = detect_and_classify(local_image)
+        md5 = compute_md5(local_file)
+        if is_duplicate(md5):
+            print(f'Duplicate detected (md5={md5}), skipping: {key}')
+            if os.path.exists(local_file):
+                os.remove(local_file)
+            return {
+                'statusCode': 200,
+                'body': json.dumps({'key': key, 'duplicate': True, 'md5': md5})
+            }
+
+        ext = os.path.splitext(key)[1].lower()
+        is_video = ext in VIDEO_EXTS
+
+        if is_video:
+            species = process_video(local_file)
+            thumb_key = None
+        else:
+            thumb_key = generate_thumbnail(local_file, key)
+            species = detect_and_classify(local_file)
+
         print(f'Detected species: {species}')
 
-        if os.path.exists(local_image):
-            os.remove(local_image)
+        if species:
+            publish_notifications(species, key)
+
+        mark_processed(md5, key)
+
+        if os.path.exists(local_file):
+            os.remove(local_file)
 
         return {
             'statusCode': 200,
             'body': json.dumps({
                 'key': key,
+                'thumbnail': thumb_key,
+                'md5': md5,
+                'type': 'video' if is_video else 'image',
                 'species': species,
             })
         }
