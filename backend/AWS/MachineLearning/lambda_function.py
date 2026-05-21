@@ -15,6 +15,7 @@ from megadetector.detection import run_detector_batch
 
 MODELS_BUCKET = os.environ.get('MODELS_BUCKET', 'ecolens-models-zifan-2026')
 THUMBNAILS_BUCKET = os.environ.get('THUMBNAILS_BUCKET', 'ecolens-thumbnails-zifan-2026')
+SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:162923527008:ecolens-notifications')
 DETECTOR_KEY = os.environ.get('DETECTOR_KEY', 'mdv5a.pt')
 CLASSIFIER_KEY = os.environ.get('CLASSIFIER_KEY', 'model.pt')
 CONF_THRESH = float(os.environ.get('LOWER_CONF', '0.05'))
@@ -25,6 +26,7 @@ VIDEO_EXTS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v'}
 CLASSES = ['Alectura_lathami', 'Antechinus_agilis', 'Bos_taurus', 'Burhinus_grallarius', 'Canis_familiaris', 'Chalcophaps_longirostris', 'Colluricincla_harmonica', 'Corcorax_melanorhamphos', 'Dacelo_novaeguineae', 'Dama_dama', 'Eopsaltria_australis', 'Felis_catus', 'Geopelia_humeralis', 'Gymnorhina_tibicen', 'Homo_sapiens', 'Isoodon_macrourus', 'Lepus_europaeus', 'Macropus_giganteus', 'Menura_novaehollandiae', 'Mus_musculus', 'Oryctolagus_cuniculus', 'Perameles_nasuta', 'Pitta_versicolor', 'Rattus', 'Rattus_fuscipes', 'Rattus_rattus', 'Strepera_graculina', 'Sus_scrofa', 'Tachyglossus_aculeatus', 'Thylogale_stigmatica', 'Trichosurus_caninus', 'Trichosurus_cunninghami', 'Trichosurus_vulpecula', 'Varanus_varius', 'Vombatus_ursinus', 'Vulpes_vulpes', 'Wallabia_bicolor', 'Canis_dingo', 'Capra_hircus', 'Casuarius_casuarius', 'Heteromyias_cinereifrons', 'Hypsiprymnodon_moschatus', 'Megapodius_reinwardt', 'Notamacropus_rufogriseus', 'Orthonyx_spaldingii', 'Uromys_caudimaculatus']
 
 s3 = boto3.client('s3')
+sns = boto3.client('sns')
 
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -191,6 +193,27 @@ def process_video(video_path):
     return list(merged.values())
 
 
+def publish_notifications(species_list, key):
+    seen = set()
+    for r in species_list:
+        sp = r['species']
+        if sp in seen:
+            continue
+        seen.add(sp)
+        try:
+            sns.publish(
+                TopicArn=SNS_TOPIC_ARN,
+                Subject=f'New observation: {sp}',
+                Message=f'A new file tagged with species "{sp}" was added to EcoLens.\n\nFile: {key}\nConfidence: {r["confidence"]:.2f}',
+                MessageAttributes={
+                    'species': {'DataType': 'String', 'StringValue': sp}
+                },
+            )
+            print(f'Published notification for species: {sp}')
+        except Exception as e:
+            print(f'Failed to publish notification for {sp}: {e}')
+
+
 def lambda_handler(event, context):
     try:
         record = event['Records'][0]
@@ -227,6 +250,9 @@ def lambda_handler(event, context):
             species = detect_and_classify(local_file)
 
         print(f'Detected species: {species}')
+
+        if species:
+            publish_notifications(species, key)
 
         mark_processed(md5, key)
 
