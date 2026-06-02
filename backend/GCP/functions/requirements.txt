@@ -1,2 +1,5 @@
 google-cloud-firestore
 functions-framework
+PyJWT
+requests
+cryptography

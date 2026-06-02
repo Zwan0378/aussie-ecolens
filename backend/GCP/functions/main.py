@@ -1,5 +1,23 @@
+import os
+import requests
+import jwt
+
 from google.cloud import firestore
 from flask import jsonify
+from jwt import PyJWKClient
+
+
+COGNITO_REGION = "us-east-1"
+COGNITO_USER_POOL_ID = "us-east-1_TaE6LNK4o"
+COGNITO_APP_CLIENT_ID = "ru3vqmbc34dohpjrcqjfh7heu"
+
+COGNITO_ISSUER = (
+    f"https://cognito-idp.{COGNITO_REGION}.amazonaws.com/"
+    f"{COGNITO_USER_POOL_ID}"
+)
+
+JWKS_URL = f"{COGNITO_ISSUER}/.well-known/jwks.json"
+_jwks_client = PyJWKClient(JWKS_URL)
 
 
 def _add_cors_headers(response):
@@ -13,6 +31,46 @@ def _handle_options():
     response = jsonify({})
     response.status_code = 204
     return _add_cors_headers(response)
+
+
+def _unauthorized(message="Unauthorized"):
+    response = jsonify({"error": message})
+    response.status_code = 401
+    return _add_cors_headers(response)
+
+
+def _require_auth(request):
+    """
+    Verify AWS Cognito id_token from:
+    Authorization: Bearer <token>
+
+    Returns:
+      None if valid
+      401 response if invalid
+    """
+
+    auth_header = request.headers.get("Authorization", "")
+
+    if not auth_header.startswith("Bearer "):
+        return _unauthorized("Missing Bearer token")
+
+    token = auth_header.split(" ", 1)[1]
+
+    try:
+        signing_key = _jwks_client.get_signing_key_from_jwt(token)
+
+        jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256"],
+            audience=COGNITO_APP_CLIENT_ID,
+            issuer=COGNITO_ISSUER,
+        )
+
+        return None
+
+    except Exception as e:
+        return _unauthorized(f"Invalid token: {str(e)}")
 
 
 def _media_item_from_doc(doc):
@@ -35,6 +93,10 @@ def recent_media(request):
     if request.method == "OPTIONS":
         return _handle_options()
 
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
+    
     db = firestore.Client()
     docs = db.collection("media").stream()
 
@@ -55,6 +117,10 @@ def query_species(request):
     if request.method == "OPTIONS":
         return _handle_options()
 
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
+    
     species = request.args.get("name")
 
     if not species:
@@ -81,6 +147,10 @@ def query_tags(request):
 
     if request.method == "OPTIONS":
         return _handle_options()
+    
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
 
     query_tags = request.get_json(silent=True)
 
@@ -119,10 +189,14 @@ def query_thumbnail(request):
 
     if request.method == "OPTIONS":
         return _handle_options()
+    
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
 
     body = request.get_json(silent=True)
 
-    thumbnail = body.get("thumbnail")
+    thumbnail = body.get("url") or body.get("thumbnail")
 
     if not thumbnail:
         response = jsonify({"error": "Missing thumbnail"})
@@ -167,6 +241,10 @@ def update_tags(request):
 
     if request.method == "OPTIONS":
         return _handle_options()
+    
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
 
     body = request.get_json(silent=True) or {}
 
@@ -242,6 +320,10 @@ def delete_files(request):
 
     if request.method == "OPTIONS":
         return _handle_options()
+    
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
 
     body = request.get_json(silent=True) or {}
     urls = body.get("urls", [])
