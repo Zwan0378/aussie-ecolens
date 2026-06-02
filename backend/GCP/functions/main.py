@@ -351,3 +351,43 @@ def delete_files(request):
     })
 
     return _add_cors_headers(response)
+
+def gcp_api(request):
+    """
+    Unified GCP API router.
+
+    Expected frontend paths:
+    /gcp/media/recent
+    /gcp/query/species
+    /gcp/query/tags
+    /gcp/query/thumbnail
+    /gcp/tags/update
+    /gcp/files/delete
+    """
+
+    path = request.path.rstrip("/")
+
+    if path.endswith("/gcp/media/recent"):
+        return recent_media(request)
+
+    if path.endswith("/gcp/query/species"):
+        return query_species(request)
+
+    if path.endswith("/gcp/query/tags"):
+        return query_tags(request)
+
+    if path.endswith("/gcp/query/thumbnail"):
+        return query_thumbnail(request)
+
+    if path.endswith("/gcp/tags/update"):
+        return update_tags(request)
+
+    if path.endswith("/gcp/files/delete"):
+        return delete_files(request)
+
+    response = jsonify({
+        "error": "Route not found",
+        "path": request.path
+    })
+    response.status_code = 404
+    return _add_cors_headers(response)
