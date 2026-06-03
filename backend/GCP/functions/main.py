@@ -83,6 +83,29 @@ def _media_item_from_doc(doc):
     return item
 
 
+def _tags_from_species_list(species_list):
+    tags = {}
+
+    for item in species_list:
+        if isinstance(item, str):
+            species_name = item
+        else:
+            species_name = item.get("species")
+
+        if not species_name:
+            continue
+
+        tags[species_name] = tags.get(species_name, 0) + 1
+
+    return tags
+
+
+def _build_public_s3_url(bucket, key):
+    if not bucket or not key:
+        return None
+    return f"https://{bucket}.s3.amazonaws.com/{key}"
+
+
 def recent_media(request):
     """
     GET /gcp/media/recent
@@ -352,6 +375,97 @@ def delete_files(request):
 
     return _add_cors_headers(response)
 
+
+def ingest_media(request):
+    """
+    POST /gcp/internal/media
+
+    Called by AWS Lambda B after ML processing.
+
+    Expected body:
+    {
+        "bucket": "ecolens-uploads-zifan-2026",
+        "key": "uploads/2026/...",
+        "thumbnail_bucket": "ecolens-thumbnails-zifan-2026",
+        "thumbnail": "thumbnails/xxx.jpg",
+        "md5": "...",
+        "type": "image",
+        "species": [
+            {"species": "Sus_scrofa", "confidence": 0.9},
+            {"species": "Felis_catus", "confidence": 0.8}
+        ]
+    }
+    """
+
+    if request.method == "OPTIONS":
+        return _handle_options()
+
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
+
+    body = request.get_json(silent=True) or {}
+
+    key = body.get("key")
+    md5 = body.get("md5")
+    media_type = body.get("type", "image")
+    species_list = body.get("species", [])
+
+    bucket = body.get("bucket")
+    thumbnail_bucket = body.get("thumbnail_bucket")
+    thumbnail_key = body.get("thumbnail")
+
+    url = body.get("url") or _build_public_s3_url(bucket, key)
+    thumbnail = body.get("thumbnail_url") or _build_public_s3_url(
+        thumbnail_bucket,
+        thumbnail_key
+    )
+
+    if not key or not md5:
+        response = jsonify({"error": "Missing required fields: key and md5"})
+        response.status_code = 400
+        return _add_cors_headers(response)
+
+    tags = body.get("tags") or _tags_from_species_list(species_list)
+
+    document = {
+        "type": media_type,
+        "url": url,
+        "thumbnail": thumbnail,
+        "md5": md5,
+        "tags": tags,
+    }
+
+    db = firestore.Client()
+
+    # Avoid duplicate Firestore records for the same md5
+    existing = db.collection("media").where("md5", "==", md5).limit(1).stream()
+    existing_docs = list(existing)
+
+    if existing_docs:
+        doc_ref = db.collection("media").document(existing_docs[0].id)
+        doc_ref.set(document)
+        doc_id = existing_docs[0].id
+        created = False
+    else:
+        doc_ref = db.collection("media").document()
+        doc_ref.set(document)
+        doc_id = doc_ref.id
+        created = True
+
+    response = jsonify({
+        "success": True,
+        "id": doc_id,
+        "created": created,
+        "item": {
+            "id": doc_id,
+            **document
+        }
+    })
+
+    return _add_cors_headers(response)
+
+
 def gcp_api(request):
     """
     Unified GCP API router.
@@ -369,6 +483,9 @@ def gcp_api(request):
 
     if path.endswith("/gcp/media/recent"):
         return recent_media(request)
+    
+    if path.endswith("/gcp/internal/media"):
+        return ingest_media(request)
 
     if path.endswith("/gcp/query/species"):
         return query_species(request)
