@@ -1,0 +1,274 @@
+import os
+import requests
+from flask import jsonify
+
+from auth import require_auth
+from utils import add_cors_headers, handle_options, build_public_s3_url, tags_from_species_list
+from firestore_service import (
+    list_recent_media,
+    query_media_by_species,
+    query_media_by_tags,
+    find_full_url_by_thumbnail,
+    update_media_tags,
+    delete_media_by_urls,
+    upsert_media_by_md5,
+)
+
+AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
+
+
+def recent_media(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    response = jsonify(list_recent_media())
+    return add_cors_headers(response)
+
+
+def query_species(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    species = request.args.get("name")
+    if not species:
+        response = jsonify({"error": "Missing required query parameter: name"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    response = jsonify(query_media_by_species(species))
+    return add_cors_headers(response)
+
+
+def query_tags(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    tags_query = request.get_json(silent=True)
+    if not tags_query:
+        response = jsonify({"error": "Missing tag query"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    response = jsonify(query_media_by_tags(tags_query))
+    return add_cors_headers(response)
+
+
+def query_thumbnail(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    body = request.get_json(silent=True) or {}
+    thumbnail = body.get("url") or body.get("thumbnail")
+
+    if not thumbnail:
+        response = jsonify({"error": "Missing thumbnail"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    full_url = find_full_url_by_thumbnail(thumbnail)
+
+    if full_url is None:
+        response = jsonify({"error": "Thumbnail not found"})
+        response.status_code = 404
+        return add_cors_headers(response)
+
+    response = jsonify({"url": full_url})
+    return add_cors_headers(response)
+
+
+def update_tags(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    body = request.get_json(silent=True) or {}
+    urls = body.get("urls", [])
+    new_tags = body.get("tags", {})
+    operation = body.get("operation", "set")
+
+    if not urls or not isinstance(urls, list):
+        response = jsonify({"error": "Missing or invalid urls"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    if not isinstance(new_tags, dict):
+        response = jsonify({"error": "Missing or invalid tags"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    try:
+        modified = update_media_tags(urls, new_tags, operation)
+    except ValueError as e:
+        response = jsonify({"error": str(e)})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    response = jsonify({"success": True, "modified": modified})
+    return add_cors_headers(response)
+
+
+def delete_files(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    body = request.get_json(silent=True) or {}
+    urls = body.get("urls", [])
+
+    if not urls or not isinstance(urls, list):
+        response = jsonify({"error": "Missing or invalid urls"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    deleted = delete_media_by_urls(urls)
+
+    response = jsonify({"success": True, "deleted": deleted})
+    return add_cors_headers(response)
+
+
+def ingest_media(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    body = request.get_json(silent=True) or {}
+
+    key = body.get("key")
+    md5 = body.get("md5")
+    media_type = body.get("type", "image")
+    species_list = body.get("species", [])
+
+    bucket = body.get("bucket")
+    thumbnail_bucket = body.get("thumbnail_bucket")
+    thumbnail_key = body.get("thumbnail")
+
+    if not key or not md5:
+        response = jsonify({"error": "Missing required fields: key and md5"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    url = body.get("url") or build_public_s3_url(bucket, key)
+    thumbnail = body.get("thumbnail_url") or build_public_s3_url(
+        thumbnail_bucket,
+        thumbnail_key,
+    )
+
+    tags = body.get("tags") or tags_from_species_list(species_list)
+
+    document = {
+        "type": media_type,
+        "url": url,
+        "thumbnail": thumbnail,
+        "md5": md5,
+        "tags": tags,
+    }
+
+    doc_id, created = upsert_media_by_md5(document)
+
+    response = jsonify({
+        "success": True,
+        "id": doc_id,
+        "created": created,
+        "item": {
+            "id": doc_id,
+            **document,
+        },
+    })
+    return add_cors_headers(response)
+
+
+def query_by_image(request):
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    if not AWS_INFERENCE_API_URL:
+        response = jsonify({
+            "error": "AWS inference endpoint is not configured",
+            "message": (
+                "Set AWS_INFERENCE_API_URL for /gcp/query/by-image. "
+                "This endpoint should accept multipart/form-data with field 'image' "
+                "and return either {'tags': {...}} or {'species': [...]}."
+            ),
+        })
+        response.status_code = 501
+        return add_cors_headers(response)
+
+    image = request.files.get("image")
+    if image is None:
+        response = jsonify({"error": "Missing form-data field: image"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    try:
+        files = {
+            "image": (
+                image.filename,
+                image.stream,
+                image.content_type or "application/octet-stream",
+            )
+        }
+
+        aws_response = requests.post(
+            AWS_INFERENCE_API_URL,
+            files=files,
+            timeout=60,
+        )
+
+        if aws_response.status_code >= 400:
+            response = jsonify({
+                "error": "AWS inference failed",
+                "status": aws_response.status_code,
+                "details": aws_response.text,
+            })
+            response.status_code = 502
+            return add_cors_headers(response)
+
+        inference_result = aws_response.json()
+
+        tags_query = inference_result.get("tags")
+        if not tags_query:
+            tags_query = tags_from_species_list(inference_result.get("species", []))
+
+        if not tags_query:
+            response = jsonify([])
+            return add_cors_headers(response)
+
+        response = jsonify(query_media_by_tags(tags_query))
+        return add_cors_headers(response)
+
+    except Exception as e:
+        response = jsonify({
+            "error": "Failed to process query image",
+            "details": str(e),
+        })
+        response.status_code = 500
+        return add_cors_headers(response)
