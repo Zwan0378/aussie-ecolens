@@ -20,6 +20,9 @@ JWKS_URL = f"{COGNITO_ISSUER}/.well-known/jwks.json"
 _jwks_client = PyJWKClient(JWKS_URL)
 
 
+AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
+
+
 def _add_cors_headers(response):
     response.headers["Access-Control-Allow-Origin"] = "*"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
@@ -104,6 +107,28 @@ def _build_public_s3_url(bucket, key):
     if not bucket or not key:
         return None
     return f"https://{bucket}.s3.amazonaws.com/{key}"
+
+
+def _query_media_by_tags_map(tags_query):
+    db = firestore.Client()
+    docs = db.collection("media").stream()
+
+    results = []
+
+    for doc in docs:
+        item = _media_item_from_doc(doc)
+        tags = item.get("tags", {})
+
+        matched = True
+        for species, minimum_count in tags_query.items():
+            if tags.get(species, 0) < minimum_count:
+                matched = False
+                break
+
+        if matched:
+            results.append(item)
+
+    return results
 
 
 def recent_media(request):
@@ -466,6 +491,92 @@ def ingest_media(request):
     return _add_cors_headers(response)
 
 
+def query_by_image(request):
+    """
+    POST /gcp/query/by-image
+
+    Receives a temporary query image, forwards it to an AWS inference endpoint,
+    then queries Firestore using the returned species tags.
+
+    The uploaded query image is not stored in Firestore.
+    """
+
+    if request.method == "OPTIONS":
+        return _handle_options()
+
+    auth_error = _require_auth(request)
+    if auth_error:
+        return auth_error
+
+    if not AWS_INFERENCE_API_URL:
+        response = jsonify({
+            "error": "AWS inference endpoint is not configured",
+            "message": (
+                "Set AWS_INFERENCE_API_URL for /gcp/query/by-image. "
+                "This endpoint should accept multipart/form-data with field 'image' "
+                "and return either {'tags': {...}} or {'species': [...]}."
+            )
+        })
+        response.status_code = 501
+        return _add_cors_headers(response)
+
+    image = request.files.get("image")
+
+    if image is None:
+        response = jsonify({"error": "Missing form-data field: image"})
+        response.status_code = 400
+        return _add_cors_headers(response)
+
+    try:
+        files = {
+            "image": (
+                image.filename,
+                image.stream,
+                image.content_type or "application/octet-stream",
+            )
+        }
+
+        aws_response = requests.post(
+            AWS_INFERENCE_API_URL,
+            files=files,
+            timeout=60,
+        )
+
+        if aws_response.status_code >= 400:
+            response = jsonify({
+                "error": "AWS inference failed",
+                "status": aws_response.status_code,
+                "details": aws_response.text,
+            })
+            response.status_code = 502
+            return _add_cors_headers(response)
+
+        inference_result = aws_response.json()
+
+        tags_query = inference_result.get("tags")
+
+        if not tags_query:
+            species_list = inference_result.get("species", [])
+            tags_query = _tags_from_species_list(species_list)
+
+        if not tags_query:
+            response = jsonify([])
+            return _add_cors_headers(response)
+
+        results = _query_media_by_tags_map(tags_query)
+
+        response = jsonify(results)
+        return _add_cors_headers(response)
+
+    except Exception as e:
+        response = jsonify({
+            "error": "Failed to process query image",
+            "details": str(e),
+        })
+        response.status_code = 500
+        return _add_cors_headers(response)
+
+
 def gcp_api(request):
     """
     Unified GCP API router.
@@ -495,6 +606,9 @@ def gcp_api(request):
 
     if path.endswith("/gcp/query/thumbnail"):
         return query_thumbnail(request)
+
+    if path.endswith("/gcp/query/by-image"):
+        return query_by_image(request)
 
     if path.endswith("/gcp/tags/update"):
         return update_tags(request)
