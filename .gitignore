@@ -1,2 +1,6 @@
 # Playwright MCP test artifacts (screenshots, console/network logs)
 .playwright-mcp/
+
+# Course reference docs (spec + rubric) — kept local only; teammates have their own copies
+FIT5225_2026_S1_A2.md
+FIT5225_2026_S1_A2_Marking_Rubric.md
