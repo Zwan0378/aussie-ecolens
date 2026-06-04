@@ -1,15 +1,17 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client'
+import SpeciesSelect from './SpeciesSelect'
+import { commonToSci } from '../data/species'
 
-function MediaCard({ media, onDelete, onUpdate }) {
+function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect }) {
   const [deleting, setDeleting] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [originStyle, setOriginStyle] = useState({})
   const [editOriginStyle, setEditOriginStyle] = useState({})
   const [editTags, setEditTags] = useState({})
-  const [newTagName, setNewTagName] = useState('')
+  const [pickSpecies, setPickSpecies] = useState(null)
   const [newTagCount, setNewTagCount] = useState(1)
   const [saving, setSaving] = useState(false)
   const [showLightbox, setShowLightbox] = useState(false)
@@ -38,7 +40,7 @@ function MediaCard({ media, onDelete, onUpdate }) {
   const handleEdit = (e) => {
     e.stopPropagation()
     setEditTags({ ...media.tags })
-    setNewTagName('')
+    setPickSpecies(null)
     setNewTagCount(1)
     setEditOriginStyle(computeOrigin(editBtnRef))
     setShowEdit(true)
@@ -53,22 +55,42 @@ function MediaCard({ media, onDelete, onUpdate }) {
   }
 
   const handleAddTag = () => {
-    const name = newTagName.trim()
+    const name = pickSpecies
     const count = parseInt(newTagCount, 10)
     if (!name || isNaN(count) || count < 1) return
     setEditTags((prev) => ({ ...prev, [name]: count }))
-    setNewTagName('')
+    setPickSpecies(null)
     setNewTagCount(1)
   }
 
   const handleSaveEdit = async () => {
     setSaving(true)
     try {
-      await api.updateTags({
-        urls: [media.url],
-        tags: editTags,
-        operation: 'set',
+      // Translate the edit into the rubric 2.3.1 binary operations: send removed
+      // tags with operation 0 and added/changed tags with operation 1 (the
+      // backend SETs the count on add, so a changed count is just another add).
+      const original = media.tags || {}
+      const toRemove = Object.keys(original).filter((k) => !(k in editTags))
+      const toAdd = {}
+      Object.entries(editTags).forEach(([k, v]) => {
+        if (original[k] !== v) toAdd[k] = v
       })
+
+      if (toRemove.length) {
+        await api.updateTags({
+          urls: [media.url],
+          tags: Object.fromEntries(toRemove.map((k) => [k, original[k]])),
+          operation: 0,
+        })
+      }
+      if (Object.keys(toAdd).length) {
+        await api.updateTags({
+          urls: [media.url],
+          tags: toAdd,
+          operation: 1,
+        })
+      }
+
       onUpdate?.({ ...media, tags: editTags })
       setShowEdit(false)
     } catch (err) {
@@ -133,10 +155,30 @@ function MediaCard({ media, onDelete, onUpdate }) {
         style={{ opacity: deleting ? 0.5 : 1, pointerEvents: deleting ? 'none' : 'auto' }}
       >
         <div className="card-media" onClick={handleOpenLightbox}>
+          {onToggleSelect && (
+            <button
+              className={`card-select ${selected ? 'is-selected' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSelect(media.id)
+              }}
+              aria-label={selected ? 'Deselect observation' : 'Select observation'}
+            >
+              {selected && (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </button>
+          )}
           <img src={media.thumbnail} alt={media.alt} loading="lazy" />
           <div className="card-tags">
             {tagEntries.map(([name, count]) => (
-              <span key={name} className="card-tag">
+              <span
+                key={name}
+                className="card-tag"
+                title={commonToSci[name] ? `${name} (${commonToSci[name]})` : name}
+              >
                 {name} · {count}
               </span>
             ))}
@@ -178,7 +220,10 @@ function MediaCard({ media, onDelete, onUpdate }) {
               )}
               {editTagEntries.map(([name, count]) => (
                 <span key={name} className="edit-tag-chip">
-                  {name} · {count}
+                  {name}
+                  {commonToSci[name] && <span className="sps-chip-sci"> {commonToSci[name]}</span>}
+                  {' · '}
+                  {count}
                   <button
                     className="edit-tag-remove"
                     onClick={() => handleRemoveTag(name)}
@@ -194,14 +239,14 @@ function MediaCard({ media, onDelete, onUpdate }) {
             </div>
 
             <div className="edit-tag-add">
-              <input
-                className="edit-input edit-input-name"
-                type="text"
-                placeholder="Species (e.g. dingo)"
-                value={newTagName}
-                onChange={(e) => setNewTagName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
-              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <SpeciesSelect
+                  value={pickSpecies}
+                  onChange={setPickSpecies}
+                  exclude={Object.keys(editTags)}
+                  placeholder="Add a species…"
+                />
+              </div>
               <input
                 className="edit-input edit-input-count"
                 type="number"
@@ -210,7 +255,11 @@ function MediaCard({ media, onDelete, onUpdate }) {
                 onChange={(e) => setNewTagCount(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
               />
-              <button className="btn-pill btn-pill-secondary edit-add-btn" onClick={handleAddTag}>
+              <button
+                className="btn-pill btn-pill-secondary edit-add-btn"
+                onClick={handleAddTag}
+                disabled={!pickSpecies}
+              >
                 Add
               </button>
             </div>
