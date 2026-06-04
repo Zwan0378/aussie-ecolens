@@ -4,6 +4,7 @@ os.environ['MPLCONFIGDIR'] = '/tmp'
 import json
 import urllib.parse
 import urllib.request
+import base64
 import hashlib
 import boto3
 import cv2
@@ -234,7 +235,46 @@ def post_to_gcp(payload):
         print(f'Failed to post to GCP ingest: {e}')
 
 
+def handle_inference_http(event):
+    """Function URL handler: run ML on an uploaded image and return species. Stores nothing (for query-by-image)."""
+    headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
+    if INTERNAL_API_KEY and headers.get('x-internal-key') != INTERNAL_API_KEY:
+        return {'statusCode': 401, 'body': json.dumps({'error': 'unauthorized'})}
+
+    raw = event.get('body') or ''
+    if event.get('isBase64Encoded'):
+        raw = base64.b64decode(raw).decode('utf-8')
+    try:
+        data = json.loads(raw) if raw else {}
+    except Exception:
+        data = {}
+
+    image_b64 = data.get('image_b64')
+    if not image_b64:
+        return {'statusCode': 400, 'body': json.dumps({'error': 'missing image_b64'})}
+
+    tmp = '/tmp/query_image.jpg'
+    with open(tmp, 'wb') as f:
+        f.write(base64.b64decode(image_b64))
+    try:
+        species = detect_and_classify(tmp)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+    return {
+        'statusCode': 200,
+        'headers': {'Content-Type': 'application/json'},
+        'body': json.dumps({'species': species}),
+    }
+
+
 def lambda_handler(event, context):
+    # A Function URL (HTTP) invocation has no 'Records'; treat it as a
+    # query-by-image inference request (run ML, return species, store nothing).
+    if 'Records' not in event:
+        return handle_inference_http(event)
+
     try:
         record = event['Records'][0]
         bucket = record['s3']['bucket']['name']

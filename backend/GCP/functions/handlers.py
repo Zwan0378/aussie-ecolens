@@ -1,4 +1,5 @@
 import os
+import base64
 import requests
 from flask import jsonify
 
@@ -235,18 +236,17 @@ def query_by_image(request):
         return add_cors_headers(response)
 
     try:
-        files = {
-            "image": (
-                image.filename,
-                image.stream,
-                image.content_type or "application/octet-stream",
-            )
-        }
+        img_b64 = base64.b64encode(image.read()).decode("utf-8")
+        request_headers = {"Content-Type": "application/json"}
+        internal_key = os.environ.get("INTERNAL_API_KEY")
+        if internal_key:
+            request_headers["X-Internal-Key"] = internal_key
 
         aws_response = requests.post(
             AWS_INFERENCE_API_URL,
-            files=files,
-            timeout=60,
+            json={"image_b64": img_b64},
+            headers=request_headers,
+            timeout=90,
         )
 
         if aws_response.status_code >= 400:
