@@ -1,12 +1,13 @@
+import os
 import json
 import boto3
 import uuid
 from datetime import datetime
 
-s3 = boto3.client('s3', region_name='us-east-1')
+s3 = boto3.client('s3')
 
-# Change to your own bucket if redeploying in a different AWS account
-UPLOAD_BUCKET = 'ecolens-uploads-zifan-2026'
+# Bucket name comes from an env var so each deployment can set its own
+UPLOAD_BUCKET = os.environ.get('UPLOAD_BUCKET', 'ecolens-uploads-jwan-2026')
 
 
 def lambda_handler(event, context):
