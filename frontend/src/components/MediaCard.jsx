@@ -53,7 +53,7 @@ function MediaCard({ media, onDelete, onUpdate }) {
   }
 
   const handleAddTag = () => {
-    const name = newTagName.trim().toLowerCase()
+    const name = newTagName.trim()
     const count = parseInt(newTagCount, 10)
     if (!name || isNaN(count) || count < 1) return
     setEditTags((prev) => ({ ...prev, [name]: count }))
