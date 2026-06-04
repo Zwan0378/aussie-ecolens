@@ -1,18 +1,33 @@
 import { USE_MOCK, API_BASE, cognitoConfig } from '../config'
 import { mockApi } from './mockApi'
 
-function getIdToken() {
+// Single source of truth for the signed-in user: react-oidc-context. App.jsx
+// pushes auth.user here via setApiUser() whenever it changes, so the API client
+// never has to know WHERE the token is stored. The sessionStorage read below is
+// only a fallback for the brief window before the first sync (and keeps things
+// working if an api call ever fires outside the React tree).
+let _user = null
+export function setApiUser(user) {
+  _user = user || null
+}
+
+function readUserFromStorage() {
   const key = `oidc.user:${cognitoConfig.authority}:${cognitoConfig.client_id}`
   const raw = sessionStorage.getItem(key)
   if (!raw) return null
   try {
-    return JSON.parse(raw).id_token
+    return JSON.parse(raw)
   } catch {
     return null
   }
 }
 
+function getIdToken() {
+  return _user?.id_token ?? readUserFromStorage()?.id_token ?? null
+}
+
 function getUserEmail() {
+  if (_user?.profile?.email) return _user.profile.email
   const token = getIdToken()
   if (!token) return null
   try {
