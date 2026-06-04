@@ -1,3 +1,5 @@
+import { WebStorageStateStore } from "oidc-client-ts";
+
 export const cognitoConfig = {
   authority: import.meta.env.VITE_COGNITO_AUTHORITY,
   client_id: import.meta.env.VITE_COGNITO_CLIENT_ID,
@@ -6,6 +8,14 @@ export const cognitoConfig = {
   scope: "email openid phone",
   post_logout_redirect_uri: "http://localhost:5173",
   automaticSilentRenew: true,
+  // Persist auth state across the Cognito redirect (survives a full page reload).
+  userStore: new WebStorageStateStore({ store: window.localStorage }),
+  // After a successful sign-in, strip ?code&state from the URL so React
+  // StrictMode's second render (and any page refresh) does not try to
+  // re-process the already-consumed state -> fixes "No matching state found in storage".
+  onSigninCallback: () => {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  },
 };
 
 export const cognitoDomain = import.meta.env.VITE_COGNITO_DOMAIN;
