@@ -1,0 +1,2 @@
+# Playwright MCP test artifacts (screenshots, console/network logs)
+.playwright-mcp/
