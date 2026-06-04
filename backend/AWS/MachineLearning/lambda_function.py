@@ -3,6 +3,7 @@ os.environ['MPLCONFIGDIR'] = '/tmp'
 
 import json
 import urllib.parse
+import urllib.request
 import hashlib
 import boto3
 import cv2
@@ -16,6 +17,8 @@ from megadetector.detection import run_detector_batch
 MODELS_BUCKET = os.environ.get('MODELS_BUCKET', 'ecolens-models-zifan-2026')
 THUMBNAILS_BUCKET = os.environ.get('THUMBNAILS_BUCKET', 'ecolens-thumbnails-zifan-2026')
 SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:162923527008:ecolens-notifications')
+GCP_INGEST_URL = os.environ.get('GCP_INGEST_URL')
+INTERNAL_API_KEY = os.environ.get('INTERNAL_API_KEY')
 DETECTOR_KEY = os.environ.get('DETECTOR_KEY', 'mdv5a.pt')
 CLASSIFIER_KEY = os.environ.get('CLASSIFIER_KEY', 'model.pt')
 CONF_THRESH = float(os.environ.get('LOWER_CONF', '0.05'))
@@ -214,6 +217,23 @@ def publish_notifications(species_list, key):
             print(f'Failed to publish notification for {sp}: {e}')
 
 
+def post_to_gcp(payload):
+    """Send detection results to the GCP ingest endpoint (cross-cloud write to Firestore)."""
+    if not GCP_INGEST_URL:
+        print('GCP_INGEST_URL not set; skipping Firestore write')
+        return
+    try:
+        data = json.dumps(payload).encode('utf-8')
+        req = urllib.request.Request(GCP_INGEST_URL, data=data, method='POST')
+        req.add_header('Content-Type', 'application/json')
+        if INTERNAL_API_KEY:
+            req.add_header('X-Internal-Key', INTERNAL_API_KEY)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            print(f'GCP ingest response: {resp.status}')
+    except Exception as e:
+        print(f'Failed to post to GCP ingest: {e}')
+
+
 def lambda_handler(event, context):
     try:
         record = event['Records'][0]
@@ -253,6 +273,16 @@ def lambda_handler(event, context):
 
         if species:
             publish_notifications(species, key)
+
+        post_to_gcp({
+            'bucket': bucket,
+            'key': key,
+            'md5': md5,
+            'type': 'video' if is_video else 'image',
+            'thumbnail_bucket': THUMBNAILS_BUCKET,
+            'thumbnail': thumb_key,
+            'species': species,
+        })
 
         mark_processed(md5, key)
 

@@ -152,9 +152,15 @@ def ingest_media(request):
     if request.method == "OPTIONS":
         return handle_options()
 
-    auth_error = require_auth(request)
-    if auth_error:
-        return auth_error
+    # Internal endpoint called by AWS Lambda B (service-to-service). It
+    # authenticates with a shared secret header instead of a Cognito user
+    # token, because Lambda B has no end-user JWT.
+    expected_key = os.environ.get("INTERNAL_API_KEY")
+    provided_key = request.headers.get("X-Internal-Key", "")
+    if not expected_key or provided_key != expected_key:
+        response = jsonify({"error": "Invalid internal key"})
+        response.status_code = 401
+        return add_cors_headers(response)
 
     body = request.get_json(silent=True) or {}
 
