@@ -29,6 +29,65 @@ VIDEO_EXTS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v'}
 
 CLASSES = ['Alectura_lathami', 'Antechinus_agilis', 'Bos_taurus', 'Burhinus_grallarius', 'Canis_familiaris', 'Chalcophaps_longirostris', 'Colluricincla_harmonica', 'Corcorax_melanorhamphos', 'Dacelo_novaeguineae', 'Dama_dama', 'Eopsaltria_australis', 'Felis_catus', 'Geopelia_humeralis', 'Gymnorhina_tibicen', 'Homo_sapiens', 'Isoodon_macrourus', 'Lepus_europaeus', 'Macropus_giganteus', 'Menura_novaehollandiae', 'Mus_musculus', 'Oryctolagus_cuniculus', 'Perameles_nasuta', 'Pitta_versicolor', 'Rattus', 'Rattus_fuscipes', 'Rattus_rattus', 'Strepera_graculina', 'Sus_scrofa', 'Tachyglossus_aculeatus', 'Thylogale_stigmatica', 'Trichosurus_caninus', 'Trichosurus_cunninghami', 'Trichosurus_vulpecula', 'Varanus_varius', 'Vombatus_ursinus', 'Vulpes_vulpes', 'Wallabia_bicolor', 'Canis_dingo', 'Capra_hircus', 'Casuarius_casuarius', 'Heteromyias_cinereifrons', 'Hypsiprymnodon_moschatus', 'Megapodius_reinwardt', 'Notamacropus_rufogriseus', 'Orthonyx_spaldingii', 'Uromys_caudimaculatus']
 
+# Scientific -> common name, applied once at the AWS boundary so Firestore, SNS,
+# and queries all speak human-friendly names (rubric 2.2.1 examples are common
+# names). Canonical source: backend/shared/species_names.json (kept 1:1 with
+# CLASSES above). Canis_familiaris -> "domestic dog" and Canis_dingo -> "dingo"
+# deliberately resolve a debated taxonomy (labels.txt labelled both "dingo").
+SCI_TO_COMMON = {
+    'Alectura_lathami': 'brushturkey',
+    'Antechinus_agilis': 'antechinus',
+    'Bos_taurus': 'cattle',
+    'Burhinus_grallarius': 'bush thick-knee',
+    'Canis_familiaris': 'domestic dog',
+    'Chalcophaps_longirostris': 'emerald dove',
+    'Colluricincla_harmonica': 'grey shrikethrush',
+    'Corcorax_melanorhamphos': 'white-winged chough',
+    'Dacelo_novaeguineae': 'kookaburra',
+    'Dama_dama': 'fallow deer',
+    'Eopsaltria_australis': 'eastern yellow robin',
+    'Felis_catus': 'cat',
+    'Geopelia_humeralis': 'bar-shouldered dove',
+    'Gymnorhina_tibicen': 'magpie',
+    'Homo_sapiens': 'human',
+    'Isoodon_macrourus': 'northern brown bandicoot',
+    'Lepus_europaeus': 'hare',
+    'Macropus_giganteus': 'kangaroo',
+    'Menura_novaehollandiae': 'lyrebird',
+    'Mus_musculus': 'house mouse',
+    'Oryctolagus_cuniculus': 'rabbit',
+    'Perameles_nasuta': 'long-nosed bandicoot',
+    'Pitta_versicolor': 'noisy pitta',
+    'Rattus': 'unidentified rat',
+    'Rattus_fuscipes': 'bush rat',
+    'Rattus_rattus': 'black rat',
+    'Strepera_graculina': 'pied currawong',
+    'Sus_scrofa': 'wild boar',
+    'Tachyglossus_aculeatus': 'echidna',
+    'Thylogale_stigmatica': 'pademelon',
+    'Trichosurus_caninus': 'short-eared possum',
+    'Trichosurus_cunninghami': 'mountain brushtail',
+    'Trichosurus_vulpecula': 'common brushtail',
+    'Varanus_varius': 'lace monitor',
+    'Vombatus_ursinus': 'wombat',
+    'Vulpes_vulpes': 'fox',
+    'Wallabia_bicolor': 'swamp wallaby',
+    'Canis_dingo': 'dingo',
+    'Capra_hircus': 'goat',
+    'Casuarius_casuarius': 'cassowary',
+    'Heteromyias_cinereifrons': 'grey-headed robin',
+    'Hypsiprymnodon_moschatus': 'musky rat-kangaroo',
+    'Megapodius_reinwardt': 'orange-footed scrubfowl',
+    'Notamacropus_rufogriseus': 'red-necked wallaby',
+    'Orthonyx_spaldingii': 'northern chowchilla',
+    'Uromys_caudimaculatus': 'giant white-tailed rat',
+}
+
+
+def to_common(sci):
+    return SCI_TO_COMMON.get(sci, sci)  # map is complete; fallback rarely hit
+
+
 s3 = boto3.client('s3')
 sns = boto3.client('sns')
 
@@ -259,8 +318,13 @@ def handle_inference_http(event):
     try:
         species = detect_and_classify(tmp)
     finally:
+        # Query-by-image must not persist the query file (rubric 2.2.3).
         if os.path.exists(tmp):
             os.remove(tmp)
+
+    # Return common names so GCP queries the common-name tags it now stores.
+    for r in species:
+        r['species'] = to_common(r['species'])
 
     return {
         'statusCode': 200,
@@ -308,6 +372,12 @@ def lambda_handler(event, context):
         else:
             thumb_key = generate_thumbnail(local_file, key)
             species = detect_and_classify(local_file)
+
+        # Translate scientific -> common for BOTH branches before SNS and the
+        # Firestore write, so notifications, tags, and queries all use common
+        # names. (One place covers publish_notifications AND post_to_gcp.)
+        for r in species:
+            r['species'] = to_common(r['species'])
 
         print(f'Detected species: {species}')
 
