@@ -1,20 +1,36 @@
+import os
 import jwt
 from flask import jsonify
 from jwt import PyJWKClient
 from utils import add_cors_headers
 
 
-COGNITO_REGION = "us-east-1"
-COGNITO_USER_POOL_ID = "us-east-1_TaE6LNK4o"
-COGNITO_APP_CLIENT_ID = "ru3vqmbc34dohpjrcqjfh7heu"
+COGNITO_REGION = os.environ.get("COGNITO_REGION", "us-east-1")
 
-COGNITO_ISSUER = (
-    f"https://cognito-idp.{COGNITO_REGION}.amazonaws.com/"
-    f"{COGNITO_USER_POOL_ID}"
+# Accept tokens from one OR MORE Cognito user pools.
+# Format: comma-separated "poolId:appClientId" pairs.
+# Default includes the original (zifan) pool AND jwan's self-deployed pool,
+# so every teammate's login works without breaking anyone else.
+# Override with the COGNITO_POOLS env var if needed.
+_DEFAULT_POOLS = (
+    "us-east-1_TaE6LNK4o:ru3vqmbc34dohpjrcqjfh7heu,"
+    "us-east-1_wmfn95TxB:lu7v8dfekuac237l4ad202m9i"
 )
+_POOLS_RAW = os.environ.get("COGNITO_POOLS", _DEFAULT_POOLS)
 
-JWKS_URL = f"{COGNITO_ISSUER}/.well-known/jwks.json"
-_jwks_client = PyJWKClient(JWKS_URL)
+# Pre-build a verifier for each configured pool.
+_PROVIDERS = []
+for _entry in _POOLS_RAW.split(","):
+    _entry = _entry.strip()
+    if not _entry:
+        continue
+    _pool_id, _, _client_id = _entry.partition(":")
+    _issuer = f"https://cognito-idp.{COGNITO_REGION}.amazonaws.com/{_pool_id}"
+    _PROVIDERS.append({
+        "issuer": _issuer,
+        "audience": _client_id,
+        "jwks": PyJWKClient(f"{_issuer}/.well-known/jwks.json"),
+    })
 
 
 def unauthorized(message="Unauthorized"):
@@ -31,18 +47,20 @@ def require_auth(request):
 
     token = auth_header.split(" ", 1)[1]
 
-    try:
-        signing_key = _jwks_client.get_signing_key_from_jwt(token)
+    last_error = None
+    for provider in _PROVIDERS:
+        try:
+            signing_key = provider["jwks"].get_signing_key_from_jwt(token)
+            jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["RS256"],
+                audience=provider["audience"],
+                issuer=provider["issuer"],
+            )
+            return None  # token is valid for this pool
+        except Exception as e:
+            last_error = e
+            continue
 
-        jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["RS256"],
-            audience=COGNITO_APP_CLIENT_ID,
-            issuer=COGNITO_ISSUER,
-        )
-
-        return None
-
-    except Exception as e:
-        return unauthorized(f"Invalid token: {str(e)}")
+    return unauthorized(f"Invalid token: {str(last_error)}")
