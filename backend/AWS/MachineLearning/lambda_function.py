@@ -309,7 +309,12 @@ def _parse_s3_url(url):
 def handle_delete_http(data):
     """Delete S3 objects (full images + thumbnails) for the given URLs. Called by
     GCP's delete endpoint so a delete removes storage objects, not just DB rows
-    (rubric 2.3.2). Idempotent + best-effort: missing objects are not an error."""
+    (rubric 2.3.2). Idempotent + best-effort: missing objects are not an error.
+
+    Also clears the dedup marker dedup/{md5} for each deleted file: without this,
+    re-uploading an identical file after deleting it would be silently treated as
+    a duplicate and skipped (a confusing demo footgun). 'Delete' should mean the
+    file is truly gone, including from the dedup ledger."""
     deleted = []
     for url in (data.get('urls') or []):
         bucket, key = _parse_s3_url(url)
@@ -320,6 +325,13 @@ def handle_delete_http(data):
             deleted.append(key)
         except Exception as e:
             print(f'Failed to delete s3://{bucket}/{key}: {e}')
+    for md5 in (data.get('md5s') or []):
+        marker_key = f'dedup/{md5}'
+        try:
+            s3.delete_object(Bucket=THUMBNAILS_BUCKET, Key=marker_key)
+            deleted.append(marker_key)
+        except Exception as e:
+            print(f'Failed to delete dedup marker {marker_key}: {e}')
     return {
         'statusCode': 200,
         'headers': {'Content-Type': 'application/json'},

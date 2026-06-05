@@ -18,11 +18,14 @@ from firestore_service import (
 AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
 
 
-def _delete_s3_objects(urls):
+def _delete_s3_objects(urls, md5s=None):
     """Best-effort cross-cloud delete: ask AWS (Lambda B) to remove the S3 objects
-    (full images + thumbnails) so a delete clears storage too, not just Firestore
-    (rubric 2.3.2). Reuses the inference Function URL + the shared internal key."""
-    if not urls or not AWS_INFERENCE_API_URL:
+    (full images + thumbnails) AND the dedup markers (dedup/{md5}) so a delete
+    clears storage too, not just Firestore (rubric 2.3.2). Clearing the dedup
+    marker is what lets a re-upload of a previously-deleted file be processed
+    again instead of silently skipped as a duplicate. Reuses the inference
+    Function URL + the shared internal key."""
+    if (not urls and not md5s) or not AWS_INFERENCE_API_URL:
         return
     try:
         headers = {"Content-Type": "application/json"}
@@ -31,7 +34,7 @@ def _delete_s3_objects(urls):
             headers["X-Internal-Key"] = internal_key
         requests.post(
             AWS_INFERENCE_API_URL,
-            json={"action": "delete", "urls": urls},
+            json={"action": "delete", "urls": urls or [], "md5s": md5s or []},
             headers=headers,
             timeout=30,
         )
@@ -195,8 +198,8 @@ def delete_files(request):
         response.status_code = 400
         return add_cors_headers(response)
 
-    deleted, s3_targets = delete_media_by_urls(urls)
-    _delete_s3_objects(s3_targets)
+    deleted, s3_targets, md5s = delete_media_by_urls(urls)
+    _delete_s3_objects(s3_targets, md5s)
 
     response = jsonify({"success": True, "deleted": deleted})
     return add_cors_headers(response)
