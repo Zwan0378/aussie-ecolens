@@ -34,6 +34,9 @@ export const cognitoDomain = import.meta.env.VITE_COGNITO_DOMAIN;
 export const API_BASE = {
   AWS: import.meta.env.VITE_AWS_API_BASE,
   AWS_SUBS: import.meta.env.VITE_AWS_SUBS_API_BASE,
+  // Presign-GET endpoint: turns a stored (private) S3 object URL into a
+  // short-lived viewable URL so media buckets can stay private.
+  AWS_MEDIA: import.meta.env.VITE_AWS_MEDIA_API_BASE,
   GCP: import.meta.env.VITE_GCP_API_BASE,
 };
 

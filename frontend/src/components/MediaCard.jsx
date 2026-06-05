@@ -1,8 +1,33 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '../api/client'
+import { api, getViewUrl } from '../api/client'
 import SpeciesSelect from './SpeciesSelect'
 import { commonToSci } from '../data/species'
+
+// 1x1 transparent GIF — keeps the <img> sized by CSS (no broken-image icon)
+// during the brief moment before the presigned view URL resolves.
+const BLANK_IMG =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+
+// Resolve a stored (private) S3 URL into a short-lived presigned view URL, so
+// the media buckets can be private. Returns null until resolved.
+function useViewUrl(stableUrl) {
+  const [resolved, setResolved] = useState(null)
+  useEffect(() => {
+    let alive = true
+    if (!stableUrl) {
+      setResolved(null)
+      return
+    }
+    getViewUrl(stableUrl).then((u) => {
+      if (alive) setResolved(u)
+    })
+    return () => {
+      alive = false
+    }
+  }, [stableUrl])
+  return resolved
+}
 
 function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect }) {
   const [deleting, setDeleting] = useState(false)
@@ -23,6 +48,11 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   // Videos have no thumbnail (spec §4.3: images return thumbnail URLs, videos
   // return full URLs). Render them as <video> instead of a broken <img>.
   const isVideo = media.type === 'video'
+
+  // Stored URLs point at private buckets — resolve to short-lived presigned
+  // view URLs before rendering (gallery thumbnail / video poster).
+  const thumbSrc = useViewUrl(isVideo ? null : media.thumbnail)
+  const videoSrc = useViewUrl(isVideo ? media.url : null)
 
   useEffect(() => {
     if (!showLightbox) return
@@ -65,6 +95,14 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
     setEditTags((prev) => ({ ...prev, [name]: count }))
     setPickSpecies(null)
     setNewTagCount(1)
+  }
+
+  // Edit the count of a tag that's already on the file (update, not just
+  // add/remove). On save this becomes an operation=1 add, which the backend
+  // treats as "set the count" — so it updates the existing tag.
+  const handleChangeCount = (name, value) => {
+    const n = parseInt(value, 10)
+    setEditTags((prev) => ({ ...prev, [name]: Number.isNaN(n) || n < 1 ? 1 : n }))
   }
 
   const handleSaveEdit = async () => {
@@ -136,20 +174,21 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
 
   const handleOpenLightbox = async () => {
     setShowLightbox(true)
-    // A video has no thumbnail to map; its full URL is media.url (spec §4.3).
-    if (isVideo) {
-      setFullUrl(media.url)
-      setLightboxLoading(false)
-      return
-    }
     setLightboxLoading(true)
     setFullUrl(null)
     try {
-      const res = await api.searchByThumbnail(media.thumbnail)
-      setFullUrl(res?.url || media.url)
+      // A video has no thumbnail to map; its full URL is media.url (spec §4.3).
+      // Images resolve their full-size URL from the thumbnail (rubric 2.2.2).
+      let stable = media.url
+      if (!isVideo) {
+        const res = await api.searchByThumbnail(media.thumbnail)
+        stable = res?.url || media.url
+      }
+      // Stored URL points at a private bucket -> presign before display.
+      setFullUrl(await getViewUrl(stable))
     } catch (err) {
       console.error(err)
-      setFullUrl(media.url)
+      setFullUrl(await getViewUrl(media.url))
     } finally {
       setLightboxLoading(false)
     }
@@ -186,7 +225,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               {/* #t=0.1 makes the browser seek to ~0.1s and paint that frame as
                   a poster, so we get a real preview without downloading/playing
                   the whole file (preload="metadata"). */}
-              <video src={`${media.url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />
+              {videoSrc && <video src={`${videoSrc}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />}
               <span className="card-media-badge" aria-label="Video">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M8 5v14l11-7z" />
@@ -194,7 +233,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               </span>
             </>
           ) : (
-            <img src={media.thumbnail} alt={media.alt} loading="lazy" />
+            <img src={thumbSrc || BLANK_IMG} alt={media.alt} loading="lazy" />
           )}
           <div className="card-tags">
             {tagEntries.map(([name, count]) => (
@@ -247,7 +286,15 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
                   {name}
                   {commonToSci[name] && <span className="sps-chip-sci"> {commonToSci[name]}</span>}
                   {' · '}
-                  {count}
+                  <input
+                    className="edit-tag-count"
+                    type="number"
+                    min="1"
+                    value={count}
+                    onChange={(e) => handleChangeCount(name, e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`Count for ${name}`}
+                  />
                   <button
                     className="edit-tag-remove"
                     onClick={() => handleRemoveTag(name)}

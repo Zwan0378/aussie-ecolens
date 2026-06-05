@@ -73,6 +73,28 @@ async function apiCall(endpoint, options = {}) {
   return res.json()
 }
 
+// Resolve a stored (private) S3 object URL into a short-lived viewable URL via
+// the presign endpoint, so the media buckets can stay private. Cached per URL
+// (presigned URLs are valid ~1h). Falls back to the stored URL on any error —
+// which still works while a bucket is public — so display never hard-breaks.
+const _viewCache = new Map()
+export async function getViewUrl(stableUrl) {
+  if (!stableUrl || !API_BASE.AWS_MEDIA) return stableUrl
+  const hit = _viewCache.get(stableUrl)
+  if (hit && hit.exp > Date.now()) return hit.url
+  try {
+    const res = await apiCall(API_BASE.AWS_MEDIA, {
+      method: 'POST',
+      body: JSON.stringify({ url: stableUrl }),
+    })
+    const presigned = res?.url || stableUrl
+    _viewCache.set(stableUrl, { url: presigned, exp: Date.now() + 50 * 60 * 1000 })
+    return presigned
+  } catch {
+    return stableUrl
+  }
+}
+
 const realApi = {
   searchByTags: (tags) =>
     apiCall('/gcp/query/tags', { method: 'POST', body: JSON.stringify(tags) }),
