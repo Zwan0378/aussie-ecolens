@@ -430,6 +430,13 @@ def lambda_handler(event, context):
         md5 = compute_md5(local_file)
         if is_duplicate(md5):
             print(f'Duplicate detected (md5={md5}), skipping: {key}')
+            # Remove the just-uploaded duplicate object so a re-upload that beat
+            # the pre-upload dedup gate (e.g. two concurrent uploads of the same
+            # file) doesn't leave an orphan wasting storage. Best-effort.
+            try:
+                s3.delete_object(Bucket=bucket, Key=key)
+            except Exception as e:
+                print(f'Failed to delete duplicate object s3://{bucket}/{key}: {e}')
             if os.path.exists(local_file):
                 os.remove(local_file)
             return {
