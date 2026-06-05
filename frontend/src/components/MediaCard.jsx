@@ -20,6 +20,10 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   const deleteBtnRef = useRef(null)
   const editBtnRef = useRef(null)
 
+  // Videos have no thumbnail (spec §4.3: images return thumbnail URLs, videos
+  // return full URLs). Render them as <video> instead of a broken <img>.
+  const isVideo = media.type === 'video'
+
   useEffect(() => {
     if (!showLightbox) return
     const onKey = (e) => {
@@ -132,6 +136,12 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
 
   const handleOpenLightbox = async () => {
     setShowLightbox(true)
+    // A video has no thumbnail to map; its full URL is media.url (spec §4.3).
+    if (isVideo) {
+      setFullUrl(media.url)
+      setLightboxLoading(false)
+      return
+    }
     setLightboxLoading(true)
     setFullUrl(null)
     try {
@@ -171,7 +181,21 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               )}
             </button>
           )}
-          <img src={media.thumbnail} alt={media.alt} loading="lazy" />
+          {isVideo ? (
+            <>
+              {/* #t=0.1 makes the browser seek to ~0.1s and paint that frame as
+                  a poster, so we get a real preview without downloading/playing
+                  the whole file (preload="metadata"). */}
+              <video src={`${media.url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />
+              <span className="card-media-badge" aria-label="Video">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </span>
+            </>
+          ) : (
+            <img src={media.thumbnail} alt={media.alt} loading="lazy" />
+          )}
           <div className="card-tags">
             {tagEntries.map(([name, count]) => (
               <span
@@ -309,7 +333,11 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
                 <div className="lightbox-loading">Loading full image...</div>
               ) : (
                 <>
-                  <img className="lightbox-img" src={fullUrl} alt={media.alt} />
+                  {isVideo ? (
+                    <video className="lightbox-img" src={fullUrl} controls autoPlay playsInline />
+                  ) : (
+                    <img className="lightbox-img" src={fullUrl} alt={media.alt} />
+                  )}
                   <div className="lightbox-tags">
                     {tagEntries.map(([name, count]) => (
                       <span key={name} className="lightbox-tag">
