@@ -36,12 +36,26 @@ function Nav({ searchValue, onSearchChange, onImageSearch }) {
     e.target.value = ''
   }
 
-  const handleSignOut = () => {
-    auth.removeUser()
+  const handleSignOut = async () => {
+    // Clear the LOCAL tokens first and WAIT — removeUser() is async; firing the
+    // redirect before it settled left oidc.user in sessionStorage, so after the
+    // Cognito logout the app re-read the stale token and looked "still logged in"
+    // (made worse by the auto sign-in on /login). Belt-and-suspenders: also nuke
+    // any leftover oidc.* keys in both stores.
+    try { await auth.removeUser() } catch { /* ignore */ }
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      for (let i = store.length - 1; i >= 0; i--) {
+        const k = store.key(i)
+        if (k && k.startsWith('oidc.')) store.removeItem(k)
+      }
+    }
+    // Then clear the Cognito Hosted UI session cookie via its logout endpoint
+    // (so the next sign-in shows the login form instead of silently re-using
+    // the session). logout_uri must be a registered Sign-out URL on the client.
     const logoutUrl =
       `${cognitoDomain}/logout` +
       `?client_id=${cognitoConfig.client_id}` +
-      `&logout_uri=${encodeURIComponent(cognitoConfig.post_logout_redirect_uri)}`
+      `&logout_uri=${encodeURIComponent(window.location.origin)}`
     window.location.href = logoutUrl
   }
 
