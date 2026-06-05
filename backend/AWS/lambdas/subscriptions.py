@@ -6,17 +6,15 @@ SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:162923527
 
 sns = boto3.client('sns')
 
-CORS_HEADERS = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type,Authorization',
-    'Access-Control-Allow-Methods': 'POST,OPTIONS',
-}
+# CORS is handled by the Lambda Function URL config (AllowOrigins/Headers/Methods).
+# Responses must NOT also set their own Access-Control-* headers: if both the code
+# and the Function URL set Access-Control-Allow-Origin, the browser sees a duplicate
+# value and rejects the response. Same pattern as the upload Lambda, which works.
 
 
 def _response(status, body):
     return {
         'statusCode': status,
-        'headers': CORS_HEADERS,
         'body': json.dumps(body),
     }
 
