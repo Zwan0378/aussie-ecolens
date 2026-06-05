@@ -3,10 +3,14 @@ import { WebStorageStateStore } from "oidc-client-ts";
 export const cognitoConfig = {
   authority: import.meta.env.VITE_COGNITO_AUTHORITY,
   client_id: import.meta.env.VITE_COGNITO_CLIENT_ID,
-  redirect_uri: "http://localhost:5173/callback",
+  // Derive from the current origin instead of hardcoding a port/host, so the
+  // app works whatever origin it's served from (dev :5173, or a hosted HTTPS
+  // origin later). The origin used here MUST be registered as a Callback URL on
+  // the Cognito app client (localhost:5173 is; add the hosted URL when you host).
+  redirect_uri: `${window.location.origin}/callback`,
   response_type: "code",
   scope: "email openid phone",
-  post_logout_redirect_uri: "http://localhost:5173",
+  post_logout_redirect_uri: window.location.origin,
   automaticSilentRenew: true,
   // stateStore = the short-lived signin "state" (the thing behind "No matching state
   // found in storage"). It must survive the full-page Cognito redirect, so keep it in

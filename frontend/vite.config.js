@@ -17,6 +17,12 @@ export default defineConfig({
     },
   },
   server: {
+    // Pin the dev port. Cognito only allows http://localhost:5173/callback as a
+    // redirect URI, so a silent drift to 5174 (default Vite behaviour when 5173
+    // is busy) breaks the OIDC login ("Sign-in didn't complete"). strictPort
+    // makes Vite fail loudly instead of drifting — kill the stray server.
+    port: 5173,
+    strictPort: true,
     fs: {
       allow: [repoRoot],
     },
