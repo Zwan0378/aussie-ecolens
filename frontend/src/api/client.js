@@ -101,10 +101,13 @@ const realApi = {
       body: JSON.stringify({ urls }),
     }),
 
-  getUploadUrl: ({ filename, contentType }) =>
+  getUploadUrl: ({ filename, contentType, md5 }) =>
     apiCall(API_BASE.AWS, {
       method: 'POST',
-      body: JSON.stringify({ filename, contentType }),
+      // md5 (optional) lets the backend short-circuit a known duplicate before
+      // issuing a presigned URL — returns { duplicate: true } instead. Omitted
+      // when the browser couldn't hash the file, so upload proceeds normally.
+      body: JSON.stringify({ filename, contentType, md5 }),
     }),
 
   getSubscriptions: () =>

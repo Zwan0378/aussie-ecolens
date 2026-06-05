@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { api } from '../api/client'
-import { USE_MOCK } from '../config'
+import { md5OfFile } from '../lib/md5'
 
 function UploadBand() {
   const [isUploading, setIsUploading] = useState(false)
@@ -47,12 +47,29 @@ function UploadBand() {
   const uploadFiles = async (files) => {
     for (const file of files) {
       try {
+        // Pre-upload dedup gate (rubric 3.1 "clear feedback on deduplication"):
+        // hash the file and let get-upload-url look up the dedup/{md5} marker, so
+        // a known duplicate gets a synchronous "skipped" message AND is never
+        // re-uploaded to S3. md5 is null on any failure/oversize -> the backend
+        // skips the check and we upload normally (fail open, never blocks).
+        setUploadProgress(`Checking ${file.name}...`)
+        const md5 = await md5OfFile(file)
+
         setUploadProgress(`Getting upload URL for ${file.name}...`)
 
-        const { uploadUrl, key } = await api.getUploadUrl({
+        const resp = await api.getUploadUrl({
           filename: file.name,
           contentType: file.type,
+          md5,
         })
+
+        if (resp?.duplicate) {
+          setUploadProgress(`⊘ Duplicate — already in the archive, skipped ${file.name}`)
+          console.log('Duplicate, skipped:', { filename: file.name, md5 })
+          continue
+        }
+
+        const { uploadUrl, key } = resp
 
         setUploadProgress(`Uploading ${file.name}...`)
 
