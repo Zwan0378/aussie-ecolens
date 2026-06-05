@@ -294,8 +294,42 @@ def post_to_gcp(payload):
         print(f'Failed to post to GCP ingest: {e}')
 
 
+def _parse_s3_url(url):
+    """https://{bucket}.s3[.region].amazonaws.com/{key} -> (bucket, key)."""
+    if not url or '://' not in url:
+        return None, None
+    host, _, key = url.split('://', 1)[1].partition('/')
+    if '.s3' not in host:
+        return None, None
+    bucket = host.split('.s3', 1)[0]
+    key = urllib.parse.unquote(key)
+    return (bucket or None), (key or None)
+
+
+def handle_delete_http(data):
+    """Delete S3 objects (full images + thumbnails) for the given URLs. Called by
+    GCP's delete endpoint so a delete removes storage objects, not just DB rows
+    (rubric 2.3.2). Idempotent + best-effort: missing objects are not an error."""
+    deleted = []
+    for url in (data.get('urls') or []):
+        bucket, key = _parse_s3_url(url)
+        if not bucket or not key:
+            continue
+        try:
+            s3.delete_object(Bucket=bucket, Key=key)
+            deleted.append(key)
+        except Exception as e:
+            print(f'Failed to delete s3://{bucket}/{key}: {e}')
+    return {
+        'statusCode': 200,
+        'headers': {'Content-Type': 'application/json'},
+        'body': json.dumps({'deleted': deleted, 'count': len(deleted)}),
+    }
+
+
 def handle_inference_http(event):
-    """Function URL handler: run ML on an uploaded image and return species. Stores nothing (for query-by-image)."""
+    """Function URL handler: run ML on an uploaded image and return species (stores
+    nothing, for query-by-image), OR delete S3 objects when action == 'delete'."""
     headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
     if INTERNAL_API_KEY and headers.get('x-internal-key') != INTERNAL_API_KEY:
         return {'statusCode': 401, 'body': json.dumps({'error': 'unauthorized'})}
@@ -307,6 +341,9 @@ def handle_inference_http(event):
         data = json.loads(raw) if raw else {}
     except Exception:
         data = {}
+
+    if data.get('action') == 'delete':
+        return handle_delete_http(data)
 
     image_b64 = data.get('image_b64')
     if not image_b64:

@@ -18,6 +18,27 @@ from firestore_service import (
 AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
 
 
+def _delete_s3_objects(urls):
+    """Best-effort cross-cloud delete: ask AWS (Lambda B) to remove the S3 objects
+    (full images + thumbnails) so a delete clears storage too, not just Firestore
+    (rubric 2.3.2). Reuses the inference Function URL + the shared internal key."""
+    if not urls or not AWS_INFERENCE_API_URL:
+        return
+    try:
+        headers = {"Content-Type": "application/json"}
+        internal_key = os.environ.get("INTERNAL_API_KEY")
+        if internal_key:
+            headers["X-Internal-Key"] = internal_key
+        requests.post(
+            AWS_INFERENCE_API_URL,
+            json={"action": "delete", "urls": urls},
+            headers=headers,
+            timeout=30,
+        )
+    except Exception as e:
+        print(f"S3 delete call failed: {e}")
+
+
 def recent_media(request):
     if request.method == "OPTIONS":
         return handle_options()
@@ -143,7 +164,8 @@ def delete_files(request):
         response.status_code = 400
         return add_cors_headers(response)
 
-    deleted = delete_media_by_urls(urls)
+    deleted, s3_targets = delete_media_by_urls(urls)
+    _delete_s3_objects(s3_targets)
 
     response = jsonify({"success": True, "deleted": deleted})
     return add_cors_headers(response)

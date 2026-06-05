@@ -108,19 +108,26 @@ def update_media_tags(urls, new_tags, operation="set"):
 
 
 def delete_media_by_urls(urls):
+    """Delete matching Firestore docs and return (count, s3_targets) where
+    s3_targets is the list of S3 object URLs (full image + thumbnail) the caller
+    should also remove from storage so a delete is complete (rubric 2.3.2)."""
     db = firestore.Client()
     docs = db.collection("media").stream()
 
     deleted = 0
+    s3_targets = []
 
     for doc in docs:
         item = media_item_from_doc(doc)
 
         if item.get("url") in urls:
+            for obj_url in (item.get("url"), item.get("thumbnail")):
+                if obj_url:
+                    s3_targets.append(obj_url)
             db.collection("media").document(doc.id).delete()
             deleted += 1
 
-    return deleted
+    return deleted, s3_targets
 
 
 def upsert_media_by_md5(document):
