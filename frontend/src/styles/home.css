@@ -714,6 +714,27 @@
   text-align: center;
 }
 
+/* Inline count editor inside an existing tag chip — lets you UPDATE a tag's
+   count directly, not only add/remove it. */
+.edit-tag-count {
+  width: 42px;
+  height: 22px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(47, 93, 62, 0.25);
+  border-radius: 6px;
+  -moz-appearance: textfield;
+}
+.edit-tag-count::-webkit-outer-spin-button,
+.edit-tag-count::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .edit-add-btn {
   flex-shrink: 0;
 }
