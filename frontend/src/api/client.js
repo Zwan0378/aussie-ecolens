@@ -102,19 +102,19 @@ const realApi = {
     }),
 
   getUploadUrl: ({ filename, contentType }) =>
-    apiCall(API_BASE.AWS + '/', {
+    apiCall(API_BASE.AWS, {
       method: 'POST',
       body: JSON.stringify({ filename, contentType }),
     }),
 
   getSubscriptions: () =>
-    apiCall(API_BASE.AWS_SUBS + '/', {
+    apiCall(API_BASE.AWS_SUBS, {
       method: 'POST',
       body: JSON.stringify({ action: 'get', email: getUserEmail() }),
     }),
 
   updateSubscriptions: (tags) =>
-    apiCall(API_BASE.AWS_SUBS + '/', {
+    apiCall(API_BASE.AWS_SUBS, {
       method: 'POST',
       body: JSON.stringify({ action: 'update', email: getUserEmail(), tags }),
     }),
