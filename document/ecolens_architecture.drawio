@@ -28,6 +28,9 @@
         <mxCell id="la" value="Lambda A&#xa;Presigned URL" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
           <mxGeometry x="286" y="235" width="68" height="68" as="geometry" />
         </mxCell>
+        <mxCell id="apigw" value="API Gateway&#xa;HTTP API + Cognito Authorizer" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.api_gateway;">
+          <mxGeometry x="446" y="235" width="68" height="68" as="geometry" />
+        </mxCell>
         <mxCell id="s3u" value="S3 — Uploads&#xa;Raw media" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
           <mxGeometry x="86" y="375" width="68" height="68" as="geometry" />
         </mxCell>
@@ -62,7 +65,7 @@
         </mxCell>
 
         <!-- ===== Legend ===== -->
-        <mxCell id="legend" value="Flow:&#xa;① Login (OIDC) → JWT&#xa;② Get presigned URL&#xa;③ PUT file to S3&#xa;④ S3 event triggers Lambda B&#xa;⑤ Cross-cloud write to Firestore (X-Internal-Key)&#xa;⑥ Queries with Bearer JWT (verified via Cognito JWKS)&#xa;⑦ Query-by-image: GCP → AWS inference → tags&#xa;⑧ Manage subscriptions&#xa;Red = cross-cloud link" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDF5;strokeColor=#C9A24B;fontSize=11;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;fontColor=#5A4A1A;">
+        <mxCell id="legend" value="Flow:&#xa;① Login (OIDC) → JWT&#xa;② Get upload URL → ③ PUT file to S3 (presigned)&#xa;④ S3 event triggers Lambda B&#xa;⑤ Cross-cloud write to Firestore (X-Internal-Key)&#xa;⑥ Queries with Bearer JWT (verified via Cognito JWKS)&#xa;⑦ Query-by-image: GCP → AWS inference → tags&#xa;⑧ Manage subscriptions&#xa;② &amp; ⑧ enter via API Gateway (Cognito Authorizer)&#xa;Red = cross-cloud link" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDF5;strokeColor=#C9A24B;fontSize=11;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;fontColor=#5A4A1A;">
           <mxGeometry x="672" y="675" width="520" height="180" as="geometry" />
         </mxCell>
 
@@ -79,10 +82,20 @@
           </mxGeometry>
         </mxCell>
 
-        <!-- SPA -> Lambda A -->
-        <mxCell id="e3" parent="1" source="spa" target="la" edge="1" value="② Get presigned URL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.45;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <!-- SPA -> API Gateway (authenticated user calls: upload-url + subscriptions) -->
+        <mxCell id="e3" parent="1" source="spa" target="apigw" edge="1" value="② upload-url · ⑧ subscriptions (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.55;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="623" y="200" /><mxPoint x="320" y="200" /></Array>
+            <Array as="points"><mxPoint x="637" y="210" /><mxPoint x="480" y="210" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <!-- API Gateway -> Lambda A (presigned URL) -->
+        <mxCell id="e3b" parent="1" source="apigw" target="la" edge="1" value="② → presigned URL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <!-- API Gateway -> Cognito (JWT Authorizer verifies token before invoking Lambda) -->
+        <mxCell id="eauth" parent="1" source="apigw" target="cog" edge="1" value="verify JWT (Authorizer)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.2;dashed=1;dashPattern=8 4;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="466" y="215" /><mxPoint x="133" y="215" /></Array>
           </mxGeometry>
         </mxCell>
 
@@ -93,10 +106,10 @@
           </mxGeometry>
         </mxCell>
 
-        <!-- SPA -> Lambda C (down the clear right channel, into LC right side) -->
-        <mxCell id="e15" parent="1" source="spa" target="lc" edge="1" value="⑧ Subscriptions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.85;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
+        <!-- API Gateway -> Lambda C (subscriptions), down the clear right channel -->
+        <mxCell id="e15" parent="1" source="apigw" target="lc" edge="1" value="⑧ → subscriptions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="680" y="220" /><mxPoint x="470" y="220" /><mxPoint x="470" y="689" /></Array>
+            <Array as="points"><mxPoint x="480" y="689" /></Array>
           </mxGeometry>
         </mxCell>
 
