@@ -39,6 +39,30 @@ def _delete_s3_objects(urls):
         print(f"S3 delete call failed: {e}")
 
 
+def _notify_species(species, ref=None):
+    """Best-effort cross-cloud notify: ask AWS (Lambda B) to publish SNS email
+    notifications for species that were manually added to files, so the tag-edit
+    path triggers alerts too (spec 4.4: notify when watched species are "added
+    or updated"). Reuses the inference Function URL + shared internal key, the
+    same pattern as _delete_s3_objects. Per-species SNS FilterPolicy decides who
+    actually gets emailed."""
+    if not species or not AWS_INFERENCE_API_URL:
+        return
+    try:
+        headers = {"Content-Type": "application/json"}
+        internal_key = os.environ.get("INTERNAL_API_KEY")
+        if internal_key:
+            headers["X-Internal-Key"] = internal_key
+        requests.post(
+            AWS_INFERENCE_API_URL,
+            json={"action": "notify", "species": species, "ref": ref},
+            headers=headers,
+            timeout=30,
+        )
+    except Exception as e:
+        print(f"SNS notify call failed: {e}")
+
+
 def recent_media(request):
     if request.method == "OPTIONS":
         return handle_options()
@@ -143,6 +167,13 @@ def update_tags(request):
         response = jsonify({"error": str(e)})
         response.status_code = 400
         return add_cors_headers(response)
+
+    # Spec 4.4: notify when watched species are "added or updated". The S3-upload
+    # path notifies on auto ML tagging (the "added" case); manual tag-adds
+    # (operation 1 / "add") are the "updated" case, handled here. SNS per-species
+    # FilterPolicy still gates who receives an email.
+    if modified and operation in (1, "1", "add"):
+        _notify_species(list(new_tags.keys()), ref=f"{len(urls)} file(s)")
 
     response = jsonify({"success": True, "modified": modified})
     return add_cors_headers(response)

@@ -327,6 +327,40 @@ def handle_delete_http(data):
     }
 
 
+def handle_notify_http(data):
+    """Publish SNS email notifications for species that were MANUALLY added to
+    files via the tag-edit API. The S3-upload path already notifies on auto ML
+    tagging (the species "added" case); this covers the species "updated" case
+    from spec 4.4 ("added or updated to the system"). Per-species SNS
+    FilterPolicy still decides who actually receives an email, so we can publish
+    every added species unconditionally."""
+    species = data.get('species') or []
+    ref = data.get('ref') or 'an existing file'
+    seen = set()
+    published = []
+    for sp in species:
+        if not sp or sp in seen:
+            continue
+        seen.add(sp)
+        try:
+            sns.publish(
+                TopicArn=SNS_TOPIC_ARN,
+                Subject=f'Tag added: {sp}',
+                Message=f'The species "{sp}" was added to {ref} in EcoLens.',
+                MessageAttributes={
+                    'species': {'DataType': 'String', 'StringValue': sp}
+                },
+            )
+            published.append(sp)
+        except Exception as e:
+            print(f'Failed to publish manual-add notification for {sp}: {e}')
+    return {
+        'statusCode': 200,
+        'headers': {'Content-Type': 'application/json'},
+        'body': json.dumps({'notified': published, 'count': len(published)}),
+    }
+
+
 def handle_inference_http(event):
     """Function URL handler: run ML on an uploaded image and return species (stores
     nothing, for query-by-image), OR delete S3 objects when action == 'delete'."""
@@ -344,6 +378,9 @@ def handle_inference_http(event):
 
     if data.get('action') == 'delete':
         return handle_delete_http(data)
+
+    if data.get('action') == 'notify':
+        return handle_notify_http(data)
 
     image_b64 = data.get('image_b64')
     if not image_b64:
