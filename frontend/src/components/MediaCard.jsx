@@ -39,7 +39,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   const [saving, setSaving] = useState(false)
   const [showLightbox, setShowLightbox] = useState(false)
   const [fullUrl, setFullUrl] = useState(null)
-  const [lightboxLoading, setLightboxLoading] = useState(false)
+  const [loadingFull, setLoadingFull] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [shareEmail, setShareEmail] = useState('')
   const [shareEditors, setShareEditors] = useState([])
@@ -235,23 +235,36 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
 
   const handleOpenLightbox = async () => {
     setShowLightbox(true)
-    setLightboxLoading(true)
     setFullUrl(null)
-    try {
-      // A video has no thumbnail to map; its full URL is media.url (spec §4.3).
-      // Images resolve their full-size URL from the thumbnail (rubric 2.2.2).
-      let stable = media.url
-      if (!isVideo) {
-        const res = await api.searchByThumbnail(media.thumbnail)
-        stable = res?.url || media.url
+    // Images open instantly on the (already-loaded) thumbnail; the heavy
+    // full-size original is fetched on demand via handleViewOriginal, so a click
+    // doesn't pull a multi-MB file just to glance (spec §4.3 bandwidth note).
+    // Videos have no thumbnail to preview, so load their full URL right away.
+    if (isVideo) {
+      setLoadingFull(true)
+      try {
+        setFullUrl(await getViewUrl(media.url))
+      } catch (err) {
+        console.error(err)
+      } finally {
+        setLoadingFull(false)
       }
-      // Stored URL points at a private bucket -> presign before display.
+    }
+  }
+
+  // "View full resolution": map the thumbnail URL -> full-size image URL (rubric
+  // 2.2.2), presign it (private bucket), then swap the preview for the original.
+  const handleViewOriginal = async () => {
+    setLoadingFull(true)
+    try {
+      const res = await api.searchByThumbnail(media.thumbnail)
+      const stable = res?.url || media.url
       setFullUrl(await getViewUrl(stable))
     } catch (err) {
       console.error(err)
       setFullUrl(await getViewUrl(media.url))
     } finally {
-      setLightboxLoading(false)
+      setLoadingFull(false)
     }
   }
 
@@ -521,24 +534,49 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               </svg>
             </button>
             <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
-              {lightboxLoading || !fullUrl ? (
-                <div className="lightbox-loading">Loading full image...</div>
+              {isVideo ? (
+                loadingFull || !fullUrl ? (
+                  <div className="lightbox-loading">Loading video…</div>
+                ) : (
+                  <video className="lightbox-img" src={fullUrl} controls autoPlay playsInline />
+                )
               ) : (
                 <>
-                  {isVideo ? (
-                    <video className="lightbox-img" src={fullUrl} controls autoPlay playsInline />
+                  {/* Open instantly on the enlarged thumbnail; swap to the
+                      full-size original only when the user asks for it. */}
+                  <img className="lightbox-img" src={fullUrl || thumbSrc || BLANK_IMG} alt={media.alt} />
+                  {fullUrl ? (
+                    <span className="lightbox-fulltag">Full resolution</span>
                   ) : (
-                    <img className="lightbox-img" src={fullUrl} alt={media.alt} />
+                    <button
+                      className="lightbox-fullbtn"
+                      onClick={handleViewOriginal}
+                      disabled={loadingFull}
+                    >
+                      {loadingFull ? (
+                        'Loading full image…'
+                      ) : (
+                        <>
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M15 3h6v6" />
+                            <path d="M9 21H3v-6" />
+                            <path d="M21 3l-7 7" />
+                            <path d="M3 21l7-7" />
+                          </svg>
+                          View full resolution
+                        </>
+                      )}
+                    </button>
                   )}
-                  <div className="lightbox-tags">
-                    {tagEntries.map(([name, count]) => (
-                      <span key={name} className="lightbox-tag">
-                        {name} · {count}
-                      </span>
-                    ))}
-                  </div>
                 </>
               )}
+              <div className="lightbox-tags">
+                {tagEntries.map(([name, count]) => (
+                  <span key={name} className="lightbox-tag">
+                    {name} · {count}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>,
           document.body

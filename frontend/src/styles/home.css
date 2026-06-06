@@ -1264,3 +1264,37 @@
   font-size: 15px;
   padding: 60px;
 }
+
+/* "View full resolution" — opens instantly on the thumbnail, fetches the
+   full-size original on demand (rubric 2.2.2 thumbnail->full, spec §4.3). */
+.lightbox-fullbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.lightbox-fullbtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.lightbox-fullbtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.lightbox-fulltag {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.02em;
+}
