@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:us-east-1:474504478093:*"
+    },
+    {
+      "Sid": "DeleteUploadsAndThumbnails",
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": [
+        "arn:aws:s3:::ecolens-uploads-jwan-2026/*",
+        "arn:aws:s3:::ecolens-thumbnails-jwan-2026/*"
+      ]
+    },
+    {
+      "Sid": "PublishNotifications",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:us-east-1:474504478093:ecolens-notifications"
+    }
+  ]
+}

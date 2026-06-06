@@ -16,24 +16,28 @@ from firestore_service import (
 )
 
 AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
+# Delete/notify need no ML, so they go to a dedicated ops route on the SAME API
+# Gateway (POST /ops), gated by the Cognito JWT authorizer. GCP forwards the
+# end-user's JWT (see below) — no service secret, no public endpoint. If
+# AWS_OPS_API_URL is unset, delete/notify no-op (logged).
+AWS_OPS_API_URL = os.environ.get("AWS_OPS_API_URL")
 
 
-def _delete_s3_objects(urls, md5s=None):
-    """Best-effort cross-cloud delete: ask AWS (Lambda B) to remove the S3 objects
-    (full images + thumbnails) AND the dedup markers (dedup/{md5}) so a delete
-    clears storage too, not just Firestore (rubric 2.3.2). Clearing the dedup
-    marker is what lets a re-upload of a previously-deleted file be processed
-    again instead of silently skipped as a duplicate. Reuses the inference
-    Function URL + the shared internal key."""
-    if (not urls and not md5s) or not AWS_INFERENCE_API_URL:
+def _delete_s3_objects(urls, md5s=None, user_auth=None):
+    """Cross-cloud delete: ask the AWS ops function to remove the S3 objects (full
+    images + thumbnails) AND the dedup markers (dedup/{md5}) so a delete clears
+    storage too, not just Firestore (rubric 2.3.2). Clearing the dedup marker is
+    what lets a re-upload of a previously-deleted file be processed again instead
+    of silently skipped as a duplicate. Auth: forwards the end-user's Cognito JWT
+    so the AWS API Gateway authorizer validates it before the ops Lambda runs."""
+    if (not urls and not md5s) or not AWS_OPS_API_URL:
         return
     try:
         headers = {"Content-Type": "application/json"}
-        internal_key = os.environ.get("INTERNAL_API_KEY")
-        if internal_key:
-            headers["X-Internal-Key"] = internal_key
+        if user_auth:
+            headers["Authorization"] = user_auth
         requests.post(
-            AWS_INFERENCE_API_URL,
+            AWS_OPS_API_URL,
             json={"action": "delete", "urls": urls or [], "md5s": md5s or []},
             headers=headers,
             timeout=30,
@@ -42,22 +46,20 @@ def _delete_s3_objects(urls, md5s=None):
         print(f"S3 delete call failed: {e}")
 
 
-def _notify_species(species, ref=None):
-    """Best-effort cross-cloud notify: ask AWS (Lambda B) to publish SNS email
-    notifications for species that were manually added to files, so the tag-edit
-    path triggers alerts too (spec 4.4: notify when watched species are "added
-    or updated"). Reuses the inference Function URL + shared internal key, the
-    same pattern as _delete_s3_objects. Per-species SNS FilterPolicy decides who
-    actually gets emailed."""
-    if not species or not AWS_INFERENCE_API_URL:
+def _notify_species(species, ref=None, user_auth=None):
+    """Cross-cloud notify: ask the AWS ops function to publish SNS email
+    notifications for species manually added to files, so the tag-edit path
+    triggers alerts too (spec 4.4: notify when watched species are "added or
+    updated"). Auth: forwards the end-user's Cognito JWT (same as _delete_s3_objects).
+    Per-species SNS FilterPolicy decides who actually gets emailed."""
+    if not species or not AWS_OPS_API_URL:
         return
     try:
         headers = {"Content-Type": "application/json"}
-        internal_key = os.environ.get("INTERNAL_API_KEY")
-        if internal_key:
-            headers["X-Internal-Key"] = internal_key
+        if user_auth:
+            headers["Authorization"] = user_auth
         requests.post(
-            AWS_INFERENCE_API_URL,
+            AWS_OPS_API_URL,
             json={"action": "notify", "species": species, "ref": ref},
             headers=headers,
             timeout=30,
@@ -176,7 +178,8 @@ def update_tags(request):
     # (operation 1 / "add") are the "updated" case, handled here. SNS per-species
     # FilterPolicy still gates who receives an email.
     if modified and operation in (1, "1", "add"):
-        _notify_species(list(new_tags.keys()), ref=f"{len(urls)} file(s)")
+        _notify_species(list(new_tags.keys()), ref=f"{len(urls)} file(s)",
+                        user_auth=request.headers.get("Authorization", ""))
 
     response = jsonify({"success": True, "modified": modified})
     return add_cors_headers(response)
@@ -199,7 +202,7 @@ def delete_files(request):
         return add_cors_headers(response)
 
     deleted, s3_targets, md5s = delete_media_by_urls(urls)
-    _delete_s3_objects(s3_targets, md5s)
+    _delete_s3_objects(s3_targets, md5s, request.headers.get("Authorization", ""))
 
     response = jsonify({"success": True, "deleted": deleted})
     return add_cors_headers(response)
