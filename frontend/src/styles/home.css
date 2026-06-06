@@ -518,7 +518,19 @@
 
 /* ─── Responsive ─── */
 @media (max-width: 900px) {
-  .nav-search { display: none; }
+  /* Keep the search usable on narrow screens: instead of hiding it, let it drop
+     to its own full-width row beneath the logo + actions (order:3 pushes it
+     last; flex-basis:100% forces the wrap). The × clear / query-builder /
+     image-search buttons ride along with it. */
+  .nav-inner {
+    flex-wrap: wrap;
+    gap: 14px 18px;
+  }
+  .nav-search {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
 }
 
 @media (max-width: 600px) {
@@ -526,6 +538,22 @@
   .page-top { padding-top: 36px; }
   .upload-state-default { flex-direction: column; align-items: flex-start; gap: 24px; padding: 32px 28px; }
   .upload-band h2 { font-size: 26px; }
+}
+
+@media (max-width: 520px) {
+  /* Phones: collapse the labelled action buttons to icon-only so the top row
+     never overflows. Icons keep their aria-label/title for accessibility. */
+  .nav-actions { gap: 8px; }
+  .btn-subscribe .btn-label,
+  .btn-logout .btn-label { display: none; }
+  .btn-subscribe,
+  .btn-logout {
+    width: 42px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .btn-subscribe { margin-right: 0; }
 }
 
 /* ─── Animations ─── */
