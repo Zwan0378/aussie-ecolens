@@ -30,29 +30,33 @@ AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
 # AWS_OPS_API_URL is unset, delete/notify no-op (logged).
 AWS_OPS_API_URL = os.environ.get("AWS_OPS_API_URL")
 
-# AWS Lambda's synchronous invoke caps the request body at 6 MB and base64
-# inflates it ~33%, so a query image over ~4.5 MB would 413 on the GCP->Lambda
-# hop. Detection needs no full resolution, so shrink oversized query images
-# before forwarding. Only images above the byte budget pay the decode/re-encode.
+# AWS Lambda's synchronous invoke caps the event at 6 MB and base64 inflates it
+# ~33%, so the raw bytes we forward must stay under ~4.5 MB or the GCP->Lambda
+# hop 413s. Detection needs no full resolution, so shrink oversized query images
+# first; only images above the byte budget pay the decode/re-encode cost.
 QUERY_MAX_DIM = int(os.environ.get("QUERY_MAX_DIM", "1600"))
-_INFERENCE_BYTE_BUDGET = 4 * 1024 * 1024  # ~4MB raw -> ~5.3MB base64, safe < 6MB
+_INFERENCE_BYTE_BUDGET = 4 * 1024 * 1024   # above this -> attempt to shrink
+_MAX_RAW_BYTES = 4_500_000                 # ~4.5MB raw -> ~6MB base64; hard ceiling
 
 
 def _shrink_for_inference(raw):
-    """Downscale an oversized query image so the base64 body stays under AWS
-    Lambda's 6 MB limit (rubric 2.2.3 must not 413 on big photos). No-op for
-    already-small images or if Pillow is unavailable."""
-    if Image is None or len(raw) <= _INFERENCE_BYTE_BUDGET:
-        return raw
-    try:
-        img = Image.open(BytesIO(raw)).convert("RGB")
-        img.thumbnail((QUERY_MAX_DIM, QUERY_MAX_DIM), _RESAMPLE)
-        buf = BytesIO()
-        img.save(buf, format="JPEG", quality=85)
-        return buf.getvalue()
-    except Exception as e:
-        print(f"query image shrink failed, sending original: {e}")
-        return raw
+    """Shrink an oversized query image so the base64 body fits AWS Lambda's 6 MB
+    sync-invoke cap. Returns the (possibly shrunk) bytes, or None when the image
+    is too large AND could not be decoded/shrunk (caller -> friendly 413 instead
+    of a cryptic AWS one). The query file is never stored either way (2.2.3)."""
+    data = raw
+    if Image is not None and len(raw) > _INFERENCE_BYTE_BUDGET:
+        try:
+            img = Image.open(BytesIO(raw)).convert("RGB")
+            img.thumbnail((QUERY_MAX_DIM, QUERY_MAX_DIM), _RESAMPLE)
+            buf = BytesIO()
+            img.save(buf, format="JPEG", quality=85)
+            data = buf.getvalue()
+        except Exception as e:
+            print(f"query image shrink failed: {e}")  # fall through to size guard
+    if len(data) > _MAX_RAW_BYTES:
+        return None
+    return data
 
 
 def _delete_s3_objects(urls, md5s=None, user_auth=None):
@@ -328,6 +332,16 @@ def query_by_image(request):
 
     try:
         raw = _shrink_for_inference(image.read())
+        if raw is None:
+            response = jsonify({
+                "error": "Query image too large",
+                "message": (
+                    "This image is too large to search by. Please use a smaller "
+                    "or more compressed image (under ~4 MB)."
+                ),
+            })
+            response.status_code = 413
+            return add_cors_headers(response)
         img_b64 = base64.b64encode(raw).decode("utf-8")
         request_headers = {"Content-Type": "application/json"}
         internal_key = os.environ.get("INTERNAL_API_KEY")
