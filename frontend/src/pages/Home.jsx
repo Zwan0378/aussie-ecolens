@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import Nav from '../components/Nav'
 import UploadBand from '../components/UploadBand'
 import MediaGrid from '../components/MediaGrid'
+import BrowseBar from '../components/BrowseBar'
 import { api } from '../api/client'
 import { downscaleImage } from '../utils/image'
 import '../styles/home.css'
@@ -13,6 +14,9 @@ function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [imageSearch, setImageSearch] = useState(false)
+  // Client-side browse filters for the Recent view (no extra API calls).
+  const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'image' | 'video'
+  const [speciesFilter, setSpeciesFilter] = useState(null)
   const imageModeRef = useRef(false)
 
   useEffect(() => {
@@ -31,6 +35,8 @@ function Home() {
   const loadRecent = () => {
     setLoading(true)
     setError('')
+    setTypeFilter('all') // any return to Recent starts unfiltered
+    setSpeciesFilter(null)
     api
       .listRecent()
       .then((data) => setMedia(data))
@@ -141,6 +147,64 @@ function Home() {
     return `Results for "${activeQuery}"`
   }
 
+  // The browse bar + filters only apply on the landing (Recent) view; searches
+  // show their own result set untouched.
+  const isRecentView = !activeQuery && !imageSearch
+
+  const typeCounts = useMemo(
+    () => ({
+      all: media.length,
+      image: media.filter((m) => m.type !== 'video').length,
+      video: media.filter((m) => m.type === 'video').length,
+    }),
+    [media]
+  )
+
+  const typeFiltered = useMemo(() => {
+    if (typeFilter === 'video') return media.filter((m) => m.type === 'video')
+    if (typeFilter === 'image') return media.filter((m) => m.type !== 'video')
+    return media
+  }, [media, typeFilter])
+
+  // Species chips: how many observations in the current type view contain each
+  // species, most common first.
+  const speciesChips = useMemo(() => {
+    const tally = {}
+    typeFiltered.forEach((m) =>
+      Object.keys(m.tags || {}).forEach((name) => {
+        tally[name] = (tally[name] || 0) + 1
+      })
+    )
+    return Object.entries(tally)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  }, [typeFiltered])
+
+  const speciesCount = useMemo(() => {
+    const set = new Set()
+    media.forEach((m) => Object.keys(m.tags || {}).forEach((n) => set.add(n)))
+    return set.size
+  }, [media])
+
+  const displayedMedia = useMemo(() => {
+    if (!isRecentView) return media
+    if (!speciesFilter) return typeFiltered
+    return typeFiltered.filter((m) => m.tags && speciesFilter in m.tags)
+  }, [isRecentView, media, typeFiltered, speciesFilter])
+
+  const filterActive = typeFilter !== 'all' || !!speciesFilter
+
+  const handleTypeChange = (t) => {
+    setTypeFilter(t)
+    setSpeciesFilter(null) // species available differ per type — reset for clarity
+  }
+  const handleSpeciesChange = (name) =>
+    setSpeciesFilter((cur) => (cur === name ? null : name))
+  const clearFilters = () => {
+    setTypeFilter('all')
+    setSpeciesFilter(null)
+  }
+
   return (
     <div className="home-page">
       <Nav
@@ -156,18 +220,81 @@ function Home() {
 
         <header className="section-header">
           <h2 className="section-title">{getSectionTitle()}</h2>
+          {!loading && isRecentView && media.length > 0 && (
+            <span className="section-meta">
+              {filterActive
+                ? `${displayedMedia.length} of ${media.length} observations`
+                : `${media.length} observations · ${speciesCount} species`}
+            </span>
+          )}
         </header>
 
         {error ? (
-          <div style={{ padding: '60px 0', textAlign: 'center', color: '#A32D2D' }}>
-            {error}
+          <div className="state-block">
+            <div className="state-text" style={{ color: '#A32D2D' }}>{error}</div>
           </div>
         ) : loading ? (
-          <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--ink-muted)' }}>
-            Loading...
+          <div className="state-block">
+            <div className="state-text">Loading…</div>
           </div>
         ) : (
-          <MediaGrid media={media} onDelete={handleDelete} onUpdate={handleUpdate} />
+          <>
+            {isRecentView && media.length > 0 && (
+              <BrowseBar
+                typeFilter={typeFilter}
+                onTypeChange={handleTypeChange}
+                typeCounts={typeCounts}
+                speciesChips={speciesChips}
+                speciesFilter={speciesFilter}
+                onSpeciesChange={handleSpeciesChange}
+              />
+            )}
+
+            {isRecentView && media.length === 0 ? (
+              <div className="state-block">
+                <span className="state-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                </span>
+                <div className="state-title">Your archive is empty</div>
+                <div className="state-text">
+                  Upload images or video above — they’re auto-tagged with the species detected, then appear here.
+                </div>
+              </div>
+            ) : displayedMedia.length === 0 ? (
+              isRecentView ? (
+                <div className="state-block">
+                  <span className="state-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                  </span>
+                  <div className="state-title">No matches</div>
+                  <div className="state-text">No observations match the current filter.</div>
+                  <button className="btn-pill btn-pill-secondary state-action" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                </div>
+              ) : (
+                <div className="state-block">
+                  <span className="state-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                  </span>
+                  <div className="state-title">No results found</div>
+                  <div className="state-text">Nothing matched this query. Try another species or tag.</div>
+                </div>
+              )
+            ) : (
+              <MediaGrid media={displayedMedia} onDelete={handleDelete} onUpdate={handleUpdate} />
+            )}
+          </>
         )}
 
         <footer className="footer">
