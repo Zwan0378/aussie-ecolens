@@ -4,7 +4,7 @@ import SpeciesSelect from './SpeciesSelect'
 import { commonToSci } from '../data/species'
 
 // Select-based query builder (rubric 3.2 "complex queries"). Users pick species
-// from the dropdown (never type Latin) and the builder emits either:
+// from the dropdown (or type a custom tag) and the builder emits either:
 //   { tags: { wombat: 2, magpie: 1 } }   -> searchByTags (logical AND + counts)
 //   { species: 'wombat' }                -> searchBySpecies (at least one)
 function QueryBuilder({ onRunQuery, onClose }) {
@@ -67,6 +67,7 @@ function QueryBuilder({ onRunQuery, onClose }) {
             <SpeciesSelect
               multiple
               hideChips
+              allowCustom
               value={tagSpecies}
               onChange={setTagSpecies}
               placeholder="Add species to match…"
@@ -105,7 +106,7 @@ function QueryBuilder({ onRunQuery, onClose }) {
           </>
         ) : (
           <>
-            <SpeciesSelect value={single} onChange={setSingle} placeholder="Pick a species…" />
+            <SpeciesSelect value={single} onChange={setSingle} allowCustom placeholder="Pick a species…" />
             <p className="qb-hint">Returns every observation containing at least one of this species.</p>
           </>
         )}

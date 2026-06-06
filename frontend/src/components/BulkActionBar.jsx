@@ -100,6 +100,7 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
               <SpeciesSelect
                 multiple
                 hideChips
+                allowCustom
                 value={species}
                 onChange={setSpecies}
                 placeholder={operation === 1 ? 'Species to add…' : 'Species to remove…'}

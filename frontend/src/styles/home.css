@@ -934,6 +934,91 @@
   flex-shrink: 0;
 }
 
+/* ─── Row-based tag editor (rename in place + free-text add) ─── */
+.edit-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.edit-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.edit-tag-namewrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.edit-tag-name {
+  width: 100%;
+  height: 40px;
+}
+
+.edit-tag-sci {
+  padding-left: 4px;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.edit-tag-count-input {
+  width: 68px;
+  height: 40px;
+  flex-shrink: 0;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.edit-tag-count-input::-webkit-outer-spin-button,
+.edit-tag-count-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.edit-tag-remove-lg {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: var(--ink-muted);
+}
+
+.edit-tag-remove-lg:hover {
+  background: rgba(229, 72, 77, 0.12);
+  color: #c0392b;
+}
+
+.edit-addrow-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 16px;
+  margin-bottom: 24px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.edit-addrow-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* ─── Subscription button ─── */
 .btn-subscribe {
   display: inline-flex;

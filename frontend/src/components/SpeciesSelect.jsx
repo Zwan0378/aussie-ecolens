@@ -3,16 +3,19 @@ import { SPECIES_OPTIONS, commonToSci } from '../data/species'
 import '../styles/species-select.css'
 
 // Reusable species picker. Reads the canonical vocabulary, shows each option as
-// "common (Scientific name)", and emits the COMMON name(s) — never Latin typed by
-// hand, and never a species the model lacks. Used by the query builder, tag edit,
-// bulk edit, and subscriptions.
+// "common (Scientific name)", and emits the COMMON name(s). By default it only
+// lets you pick a species the model knows; pass allowCustom to also offer the
+// typed text as a free-form tag — for manual tagging of species the model missed
+// or mislabelled (spec §4.3 manual tag edit). Used by the query builder, tag
+// edit, bulk edit, and subscriptions.
 //
 // Props:
-//   value      multiple ? string[] : (string | null)
-//   onChange   (next) => void   // array when multiple, else string | null
-//   multiple   boolean
+//   value       multiple ? string[] : (string | null)
+//   onChange    (next) => void   // array when multiple, else string | null
+//   multiple    boolean
+//   allowCustom boolean          // offer the typed text as a custom tag
 //   placeholder, exclude (string[] of common names to hide)
-function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Search species…', exclude = [], hideChips = false }) {
+function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Search species…', exclude = [], hideChips = false, allowCustom = false }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -30,10 +33,10 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const filtered = useMemo(() => {
+  const options = useMemo(() => {
     const q = query.trim().toLowerCase()
     const hidden = new Set([...(multiple ? selected : []), ...exclude])
-    return SPECIES_OPTIONS.filter((o) => {
+    const matches = SPECIES_OPTIONS.filter((o) => {
       if (hidden.has(o.common)) return false
       if (!q) return true
       return (
@@ -41,7 +44,22 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
         o.scientificDisplay.toLowerCase().includes(q)
       )
     })
-  }, [query, selected, exclude, multiple])
+    // With allowCustom, offer the typed text as a free-form tag — unless it's
+    // blank, already a known species, or already chosen/excluded.
+    if (allowCustom) {
+      const trimmed = query.trim()
+      const lower = trimmed.toLowerCase()
+      const taken = new Set([
+        ...selected.map((s) => s.toLowerCase()),
+        ...exclude.map((e) => e.toLowerCase()),
+        ...SPECIES_OPTIONS.map((o) => o.common.toLowerCase()),
+      ])
+      if (trimmed && !taken.has(lower)) {
+        return [...matches, { common: trimmed, custom: true }]
+      }
+    }
+    return matches
+  }, [query, selected, exclude, multiple, allowCustom])
 
   const choose = (opt) => {
     if (multiple) {
@@ -65,13 +83,13 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setOpen(true)
-      setActive((a) => Math.min(a + 1, filtered.length - 1))
+      setActive((a) => Math.min(a + 1, options.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((a) => Math.max(a - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (open && filtered[active]) choose(filtered[active])
+      if (open && options[active]) choose(options[active])
     } else if (e.key === 'Escape') {
       setOpen(false)
     } else if (e.key === 'Backspace' && !query && selected.length) {
@@ -126,21 +144,27 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
 
       {open && (
         <div className="sps-menu">
-          {filtered.length === 0 ? (
+          {options.length === 0 ? (
             <div className="sps-empty">No species match “{query}”.</div>
           ) : (
-            filtered.map((o, i) => (
+            options.map((o, i) => (
               <div
-                key={o.common}
-                className={`sps-option ${i === active ? 'is-active' : ''}`}
+                key={o.custom ? `__custom__${o.common}` : o.common}
+                className={`sps-option ${i === active ? 'is-active' : ''} ${o.custom ? 'sps-option-custom' : ''}`}
                 onMouseEnter={() => setActive(i)}
                 onMouseDown={(e) => {
                   e.preventDefault()
                   choose(o)
                 }}
               >
-                <span className="sps-option-common">{o.common}</span>
-                <span className="sps-option-sci">{o.scientificDisplay}</span>
+                {o.custom ? (
+                  <span className="sps-option-common">+ Use “{o.common}” as a custom tag</span>
+                ) : (
+                  <>
+                    <span className="sps-option-common">{o.common}</span>
+                    <span className="sps-option-sci">{o.scientificDisplay}</span>
+                  </>
+                )}
               </div>
             ))
           )}

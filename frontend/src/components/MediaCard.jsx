@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { api, getViewUrl } from '../api/client'
-import SpeciesSelect from './SpeciesSelect'
-import { commonToSci } from '../data/species'
+import { commonToSci, ALL_COMMON_NAMES } from '../data/species'
 
 // 1x1 transparent GIF — keeps the <img> sized by CSS (no broken-image icon)
 // during the brief moment before the presigned view URL resolves.
@@ -35,15 +34,14 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   const [showEdit, setShowEdit] = useState(false)
   const [originStyle, setOriginStyle] = useState({})
   const [editOriginStyle, setEditOriginStyle] = useState({})
-  const [editTags, setEditTags] = useState({})
-  const [pickSpecies, setPickSpecies] = useState(null)
-  const [newTagCount, setNewTagCount] = useState(1)
+  const [editRows, setEditRows] = useState([]) // [{ id, name, count }] while editing
   const [saving, setSaving] = useState(false)
   const [showLightbox, setShowLightbox] = useState(false)
   const [fullUrl, setFullUrl] = useState(null)
   const [lightboxLoading, setLightboxLoading] = useState(false)
   const deleteBtnRef = useRef(null)
   const editBtnRef = useRef(null)
+  const rowIdRef = useRef(0)
 
   // Videos have no thumbnail (spec §4.3: images return thumbnail URLs, videos
   // return full URLs). Render them as <video> instead of a broken <img>.
@@ -73,44 +71,46 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
 
   const handleEdit = (e) => {
     e.stopPropagation()
-    setEditTags({ ...media.tags })
-    setPickSpecies(null)
-    setNewTagCount(1)
+    // Snapshot the current tags as editable rows. Stable ids (not the name) key
+    // the rows, so renaming a tag in place never remounts/refocuses its input.
+    setEditRows(
+      Object.entries(media.tags).map(([name, count]) => ({ id: rowIdRef.current++, name, count }))
+    )
     setEditOriginStyle(computeOrigin(editBtnRef))
     setShowEdit(true)
   }
 
-  const handleRemoveTag = (name) => {
-    setEditTags((prev) => {
-      const next = { ...prev }
-      delete next[name]
-      return next
-    })
-  }
+  // Rename a tag in place (type a known species or a free-form custom tag).
+  const setRowName = (id, name) =>
+    setEditRows((rows) => rows.map((r) => (r.id === id ? { ...r, name } : r)))
 
-  const handleAddTag = () => {
-    const name = pickSpecies
-    const count = parseInt(newTagCount, 10)
-    if (!name || isNaN(count) || count < 1) return
-    setEditTags((prev) => ({ ...prev, [name]: count }))
-    setPickSpecies(null)
-    setNewTagCount(1)
-  }
+  // Keep the raw input value while typing (so the field can be cleared and
+  // retyped); counts are floored to 1 on save.
+  const setRowCount = (id, count) =>
+    setEditRows((rows) => rows.map((r) => (r.id === id ? { ...r, count } : r)))
 
-  // Edit the count of a tag that's already on the file (update, not just
-  // add/remove). On save this becomes an operation=1 add, which the backend
-  // treats as "set the count" — so it updates the existing tag.
-  const handleChangeCount = (name, value) => {
-    const n = parseInt(value, 10)
-    setEditTags((prev) => ({ ...prev, [name]: Number.isNaN(n) || n < 1 ? 1 : n }))
-  }
+  const removeRow = (id) => setEditRows((rows) => rows.filter((r) => r.id !== id))
+
+  const addRow = () =>
+    setEditRows((rows) => [...rows, { id: rowIdRef.current++, name: '', count: 1 }])
 
   const handleSaveEdit = async () => {
     setSaving(true)
     try {
-      // Translate the edit into the rubric 2.3.1 binary operations: send removed
-      // tags with operation 0 and added/changed tags with operation 1 (the
-      // backend SETs the count on add, so a changed count is just another add).
+      // Collapse the edit rows into a { name: count } map — trim names, drop
+      // blanks, floor counts at 1, last write wins on a duplicate name.
+      const editTags = {}
+      editRows.forEach(({ name, count }) => {
+        const n = String(name || '').trim()
+        if (!n) return
+        const c = parseInt(count, 10)
+        editTags[n] = Number.isNaN(c) || c < 1 ? 1 : c
+      })
+
+      // Translate the edit into the rubric 2.3.1 binary operations: removed keys
+      // -> operation 0, new/changed keys -> operation 1 (the backend SETs the
+      // count on add, so a renamed tag is just "remove old + add new", and a
+      // changed count is just another add).
       const original = media.tags || {}
       const toRemove = Object.keys(original).filter((k) => !(k in editTags))
       const toAdd = {}
@@ -195,7 +195,6 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   }
 
   const tagEntries = Object.entries(media.tags).sort(([, a], [, b]) => b - a)
-  const editTagEntries = Object.entries(editTags).sort(([, a], [, b]) => b - a)
 
   return (
     <>
@@ -281,65 +280,57 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
         <div className="modal-overlay" onClick={handleCancelEdit}>
           <div className="modal-card" style={editOriginStyle} onClick={(e) => e.stopPropagation()}>
             <h3 className="modal-title">Edit tags</h3>
-            <p className="modal-body">Add or remove species tags for this observation.</p>
+            <p className="modal-body">
+              Rename, re-count, add, or remove species. You can type a species the tagger doesn’t
+              know yet — useful when the model missed or mislabelled something.
+            </p>
 
-            <div className="edit-tags-list">
-              {editTagEntries.length === 0 && (
-                <span className="edit-tags-empty">No tags yet.</span>
-              )}
-              {editTagEntries.map(([name, count]) => (
-                <span key={name} className="edit-tag-chip">
-                  {name}
-                  {commonToSci[name] && <span className="sps-chip-sci"> {commonToSci[name]}</span>}
-                  {' · '}
+            <div className="edit-rows">
+              {editRows.length === 0 && <span className="edit-tags-empty">No tags yet.</span>}
+              {editRows.map((row) => (
+                <div key={row.id} className="edit-tag-row">
+                  <div className="edit-tag-namewrap">
+                    <input
+                      className="edit-input edit-tag-name"
+                      list="ecolens-species-list"
+                      value={row.name}
+                      placeholder="Species…"
+                      onChange={(e) => setRowName(row.id, e.target.value)}
+                      aria-label="Species name"
+                    />
+                    {commonToSci[row.name] && <span className="edit-tag-sci">{commonToSci[row.name]}</span>}
+                  </div>
                   <input
-                    className="edit-tag-count"
+                    className="edit-input edit-tag-count-input"
                     type="number"
                     min="1"
-                    value={count}
-                    onChange={(e) => handleChangeCount(name, e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={`Count for ${name}`}
+                    value={row.count}
+                    onChange={(e) => setRowCount(row.id, e.target.value)}
+                    aria-label={`Count for ${row.name || 'species'}`}
                   />
                   <button
-                    className="edit-tag-remove"
-                    onClick={() => handleRemoveTag(name)}
-                    aria-label={`Remove ${name}`}
+                    className="edit-tag-remove edit-tag-remove-lg"
+                    onClick={() => removeRow(row.id)}
+                    aria-label={`Remove ${row.name || 'tag'}`}
                   >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M18 6 6 18" />
                       <path d="m6 6 12 12" />
                     </svg>
                   </button>
-                </span>
+                </div>
               ))}
             </div>
 
-            <div className="edit-tag-add">
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <SpeciesSelect
-                  value={pickSpecies}
-                  onChange={setPickSpecies}
-                  exclude={Object.keys(editTags)}
-                  placeholder="Add a species…"
-                />
-              </div>
-              <input
-                className="edit-input edit-input-count"
-                type="number"
-                min="1"
-                value={newTagCount}
-                onChange={(e) => setNewTagCount(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
-              />
-              <button
-                className="btn-pill btn-pill-secondary edit-add-btn"
-                onClick={handleAddTag}
-                disabled={!pickSpecies}
-              >
-                Add
-              </button>
-            </div>
+            <button className="edit-addrow-btn" onClick={addRow}>
+              + Add species
+            </button>
+
+            <datalist id="ecolens-species-list">
+              {ALL_COMMON_NAMES.map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
 
             <div className="modal-actions">
               <button className="btn-pill btn-pill-secondary" onClick={handleCancelEdit} disabled={saving}>
