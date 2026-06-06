@@ -92,7 +92,7 @@
 .nav-search input {
   width: 100%;
   height: 44px;
-  padding: 0 110px 0 44px;
+  padding: 0 148px 0 44px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bg-elevated);
@@ -1158,13 +1158,20 @@
 .nav-img-search-2nd {
   right: 42px;
 }
+/* third icon button (thumbnail-URL -> full-image lookup, rubric 2.2.2) sits to
+   the left of the query builder. Without this it falls back to right: 8px and
+   overlaps the image-search button (hiding both the chain icon and the image
+   button's click target). */
+.nav-img-search-3rd {
+  right: 76px;
+}
 
 /* Clear (×) button — one click back to all observations from any search,
    including image search where the text box is already empty. Sits left of the
-   query-builder + image-search icons. */
+   three tool icons (image-search 8px, query-builder 42px, thumbnail-lookup 76px). */
 .nav-search-clear {
   position: absolute;
-  right: 76px;
+  right: 110px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;

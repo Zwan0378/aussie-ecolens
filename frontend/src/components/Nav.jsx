@@ -142,7 +142,7 @@ function Nav({ searchValue, onSearchChange, onImageSearch, onHome, imageActive }
             </svg>
           </button>
           <button
-            className="nav-img-search"
+            className="nav-img-search nav-img-search-3rd"
             onClick={() => setShowThumbLookup(true)}
             aria-label="Find full image by thumbnail URL"
             title="Find full image by thumbnail URL"
