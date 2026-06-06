@@ -4,6 +4,7 @@ import UploadBand from '../components/UploadBand'
 import MediaGrid from '../components/MediaGrid'
 import BrowseBar from '../components/BrowseBar'
 import { api } from '../api/client'
+import { isOwner } from '../lib/ownership'
 import { downscaleImage } from '../utils/image'
 import '../styles/home.css'
 
@@ -17,6 +18,7 @@ function Home() {
   // Client-side browse filters for the Recent view (no extra API calls).
   const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'image' | 'video'
   const [speciesFilter, setSpeciesFilter] = useState(null)
+  const [ownerFilter, setOwnerFilter] = useState('all') // 'all' | 'mine'
   const imageModeRef = useRef(false)
 
   useEffect(() => {
@@ -37,6 +39,7 @@ function Home() {
     setError('')
     setTypeFilter('all') // any return to Recent starts unfiltered
     setSpeciesFilter(null)
+    setOwnerFilter('all')
     api
       .listRecent()
       .then((data) => setMedia(data))
@@ -154,20 +157,31 @@ function Home() {
   // show their own result set untouched.
   const isRecentView = !activeQuery && !imageSearch
 
+  // How many of the loaded items are mine (drives the "Yours" toggle; always
+  // over the full set so the count is stable whether or not the filter is on).
+  const myCount = useMemo(() => media.filter((m) => isOwner(m)).length, [media])
+
+  // Ownership scope is applied first, so the type counts + species chips below
+  // reflect just your items when "Yours" is active.
+  const ownerScoped = useMemo(
+    () => (ownerFilter === 'mine' ? media.filter((m) => isOwner(m)) : media),
+    [media, ownerFilter]
+  )
+
   const typeCounts = useMemo(
     () => ({
-      all: media.length,
-      image: media.filter((m) => m.type !== 'video').length,
-      video: media.filter((m) => m.type === 'video').length,
+      all: ownerScoped.length,
+      image: ownerScoped.filter((m) => m.type !== 'video').length,
+      video: ownerScoped.filter((m) => m.type === 'video').length,
     }),
-    [media]
+    [ownerScoped]
   )
 
   const typeFiltered = useMemo(() => {
-    if (typeFilter === 'video') return media.filter((m) => m.type === 'video')
-    if (typeFilter === 'image') return media.filter((m) => m.type !== 'video')
-    return media
-  }, [media, typeFilter])
+    if (typeFilter === 'video') return ownerScoped.filter((m) => m.type === 'video')
+    if (typeFilter === 'image') return ownerScoped.filter((m) => m.type !== 'video')
+    return ownerScoped
+  }, [ownerScoped, typeFilter])
 
   // Species chips: how many observations in the current type view contain each
   // species, most common first.
@@ -185,9 +199,9 @@ function Home() {
 
   const speciesCount = useMemo(() => {
     const set = new Set()
-    media.forEach((m) => Object.keys(m.tags || {}).forEach((n) => set.add(n)))
+    ownerScoped.forEach((m) => Object.keys(m.tags || {}).forEach((n) => set.add(n)))
     return set.size
-  }, [media])
+  }, [ownerScoped])
 
   const displayedMedia = useMemo(() => {
     if (!isRecentView) return media
@@ -195,7 +209,7 @@ function Home() {
     return typeFiltered.filter((m) => m.tags && speciesFilter in m.tags)
   }, [isRecentView, media, typeFiltered, speciesFilter])
 
-  const filterActive = typeFilter !== 'all' || !!speciesFilter
+  const filterActive = typeFilter !== 'all' || !!speciesFilter || ownerFilter !== 'all'
 
   const handleTypeChange = (t) => {
     setTypeFilter(t)
@@ -203,9 +217,14 @@ function Home() {
   }
   const handleSpeciesChange = (name) =>
     setSpeciesFilter((cur) => (cur === name ? null : name))
+  const handleOwnerChange = (v) => {
+    setOwnerFilter(v)
+    setSpeciesFilter(null) // species available differ between all/yours — reset
+  }
   const clearFilters = () => {
     setTypeFilter('all')
     setSpeciesFilter(null)
+    setOwnerFilter('all')
   }
 
   return (
@@ -250,6 +269,9 @@ function Home() {
                 speciesChips={speciesChips}
                 speciesFilter={speciesFilter}
                 onSpeciesChange={handleSpeciesChange}
+                ownerFilter={ownerFilter}
+                onOwnerChange={handleOwnerChange}
+                myCount={myCount}
               />
             )}
 

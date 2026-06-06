@@ -20,6 +20,9 @@ function BrowseBar({
   speciesChips,
   speciesFilter,
   onSpeciesChange,
+  ownerFilter = 'all',
+  onOwnerChange,
+  myCount = 0,
 }) {
   const [showAll, setShowAll] = useState(false)
   const visible = showAll ? speciesChips : speciesChips.slice(0, MAX_CHIPS)
@@ -27,6 +30,23 @@ function BrowseBar({
 
   return (
     <div className="browse-bar">
+      {myCount > 0 && onOwnerChange && (
+        <>
+          <div className="browse-types" role="group" aria-label="Filter by owner">
+            <button
+              className={`browse-type ${ownerFilter === 'mine' ? 'is-active' : ''}`}
+              onClick={() => onOwnerChange(ownerFilter === 'mine' ? 'all' : 'mine')}
+              aria-pressed={ownerFilter === 'mine'}
+              title="Show only the observations you uploaded"
+            >
+              Yours
+              <span className="browse-type-count">{myCount}</span>
+            </button>
+          </div>
+          <span className="browse-divider" aria-hidden="true" />
+        </>
+      )}
+
       <div className="browse-types" role="group" aria-label="Filter by media type">
         {TYPES.map((t) => (
           <button

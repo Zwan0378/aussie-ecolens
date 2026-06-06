@@ -318,12 +318,12 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
             )}
           </div>
           <div className="card-actions">
-            {media.owner_email && (
+            {media.owner_sub && (
               <span
                 className={`card-owner ${owned ? 'is-you' : ''}`}
-                title={owned ? 'Your upload' : `Uploaded by ${media.owner_email}`}
+                title={owned ? 'Your upload' : 'Uploaded by another member'}
               >
-                {owned ? 'You' : media.owner_email}
+                {owned ? 'You' : 'Others'}
               </span>
             )}
             {editable && (
