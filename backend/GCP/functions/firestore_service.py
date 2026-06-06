@@ -1,5 +1,15 @@
 from google.cloud import firestore
 
+from utils import scientific_tags, to_scientific, common_tags
+
+
+def _present(item):
+    """Stored tags are the canonical SCIENTIFIC name; present them as common names
+    in API responses (the frontend + spec query examples speak common). Custom
+    tags pass through unchanged."""
+    item["tags"] = common_tags(item.get("tags"))
+    return item
+
 
 def media_item_from_doc(doc):
     item = doc.to_dict() or {}  # an empty/corrupt doc -> {} (never crash a query)
@@ -45,13 +55,15 @@ def _can_delete(item, caller):
 def list_recent_media():
     db = firestore.Client()
     docs = db.collection("media").stream()
-    return [media_item_from_doc(doc) for doc in docs]
+    return [_present(media_item_from_doc(doc)) for doc in docs]
 
 
 def query_media_by_species(species):
     db = firestore.Client()
     docs = db.collection("media").stream()
 
+    # Accept a common OR scientific name: normalize to the stored scientific key.
+    species = to_scientific(species)
     results = []
 
     for doc in docs:
@@ -59,7 +71,7 @@ def query_media_by_species(species):
         tags = item.get("tags", {})
 
         if tags.get(species, 0) >= 1:
-            results.append(item)
+            results.append(_present(item))
 
     return results
 
@@ -68,6 +80,8 @@ def query_media_by_tags(tags_query):
     db = firestore.Client()
     docs = db.collection("media").stream()
 
+    # Accept common OR scientific keys: normalize to the stored scientific keys.
+    tags_query = scientific_tags(tags_query)
     results = []
 
     for doc in docs:
@@ -81,7 +95,7 @@ def query_media_by_tags(tags_query):
                 break
 
         if matched:
-            results.append(item)
+            results.append(_present(item))
 
     return results
 
@@ -102,6 +116,10 @@ def find_full_url_by_thumbnail(thumbnail):
 def update_media_tags(urls, new_tags, operation="set", caller=None):
     db = firestore.Client()
     docs = db.collection("media").stream()
+
+    # Store under the canonical scientific name whether the client sent a common
+    # or scientific name (free-text custom tags pass through unchanged).
+    new_tags = scientific_tags(new_tags)
 
     modified = 0
 
@@ -177,6 +195,11 @@ def delete_media_by_urls(urls, caller=None):
 
 def upsert_media_by_md5(document):
     db = firestore.Client()
+
+    # Store tags under the canonical scientific name (ingest forwards common names
+    # from Lambda B; custom tags pass through unchanged).
+    document = dict(document)
+    document["tags"] = scientific_tags(document.get("tags"))
 
     md5 = document.get("md5")
     existing = db.collection("media").where("md5", "==", md5).limit(1).stream()
