@@ -239,6 +239,14 @@ def update_tags(request):
     if modified and operation in (1, "1", "add"):
         _notify_species(list(new_tags.keys()), ref=f"{len(urls)} file(s)",
                         user_auth=request.headers.get("Authorization", ""))
+    elif operation in (1, "1", "add"):
+        # "add" was requested but modified==0, so notify is intentionally skipped:
+        # nothing was actually added to notify subscribers about. The usual cause
+        # is the ownership gate (none of the urls were editable by this caller, so
+        # _can_edit skipped them all) — log it so "added a tag but got no email"
+        # is diagnosable instead of silent.
+        print(f"notify skipped: add requested but 0 files modified "
+              f"(urls={len(urls)}, caller={caller}); likely ownership gate")
 
     response = jsonify({"success": True, "modified": modified})
     return add_cors_headers(response)
