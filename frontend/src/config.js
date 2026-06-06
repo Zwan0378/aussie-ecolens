@@ -59,5 +59,3 @@ export const API_BASE = {
   AWS_MEDIA: import.meta.env.VITE_AWS_MEDIA_API_BASE,
   GCP: import.meta.env.VITE_GCP_API_BASE,
 };
-
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';

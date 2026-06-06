@@ -1,5 +1,4 @@
-import { USE_MOCK, API_BASE, cognitoConfig } from '../config'
-import { mockApi } from './mockApi'
+import { API_BASE, cognitoConfig } from '../config'
 
 // Single source of truth for the signed-in user: react-oidc-context. App.jsx
 // pushes auth.user here via setApiUser() whenever it changes, so the API client
@@ -147,4 +146,4 @@ const realApi = {
   listRecent: () => apiCall('/gcp/media/recent'),
 }
 
-export const api = USE_MOCK ? mockApi : realApi
+export const api = realApi

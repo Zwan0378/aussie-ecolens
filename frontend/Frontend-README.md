@@ -35,9 +35,6 @@ npm run dev                  # http://localhost:5173
 | VITE_AWS_API_BASE | AWS (done) | Lambda A function URL (upload) |
 | VITE_AWS_SUBS_API_BASE | AWS (done) | Lambda C function URL (subscriptions) |
 | VITE_GCP_API_BASE | GCP (TODO) | Base URL of the GCP API gateway / cloud functions |
-| VITE_USE_MOCK | both | true = use in-memory mock data; false = call real APIs |
-
-While GCP is not yet deployed, set VITE_USE_MOCK=true to run the UI end-to-end against mock data. Once GCP endpoints exist, set it to false.
 
 ## Architecture Overview
 
@@ -91,7 +88,7 @@ The AWS side and the full UI are complete. The remaining core functionality is t
 
 ## How the Frontend Calls APIs
 
-All calls go through src/api/client.js. It exposes one object, api, which is either the mock implementation (mockApi.js) or the real one, selected by VITE_USE_MOCK. Every real call:
+All calls go through src/api/client.js. It exposes one object, api, that wraps the real cloud APIs. Every call:
 
 - attaches Authorization: Bearer <id_token> (Cognito),
 - sends/expects JSON (except image-search, which uses multipart/form-data),
@@ -119,7 +116,7 @@ The GCP base URL is prepended from VITE_GCP_API_BASE. Teammates can keep these p
 
 These are the exact request/response shapes the frontend already expects. Build the Cloud Functions to match these, and the UI will work with zero frontend changes.
 
-Naming convention: species are scientific names (e.g. Sus_scrofa, Felis_catus, Macropus_giganteus). The ML model (Lambda B) only outputs scientific names, so tags, queries, and subscriptions all use scientific names. The mock data still uses common names as placeholders — ignore that; production is scientific names.
+Naming convention: species are scientific names (e.g. Sus_scrofa, Felis_catus, Macropus_giganteus). The ML model (Lambda B) only outputs scientific names, so tags, queries, and subscriptions all use scientific names.
 
 ### 6.1 Query by tags (logical AND, with minimum counts)
 
@@ -221,8 +218,7 @@ Access-Control-Allow-Methods: GET, POST, OPTIONS
 ```
 src/
   api/
-    client.js              real + mock switch; all API calls live here
-    mockApi.js             in-memory mock for offline/dev
+    client.js              all API calls live here
   components/
     Nav.jsx                top bar: search box, image-search, subscribe button
     UploadBand.jsx         drag-drop upload (Lambda A presigned PUT to S3)
@@ -234,6 +230,5 @@ src/
     Callback.jsx           OIDC redirect handler
     Home.jsx               search orchestration + recent feed
   config.js                reads env vars, exposes API_BASE + cognito config
-  data/mockMedia.js        sample data for mock mode
   styles/home.css          all UI styles
 ```
