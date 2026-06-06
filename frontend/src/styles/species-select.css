@@ -263,6 +263,12 @@
   margin-bottom: 12px;
 }
 
+.tl-preview-link {
+  display: block;
+  margin-bottom: 12px;
+  text-decoration: none;
+}
+
 .tl-preview {
   display: block;
   width: 100%;
@@ -270,6 +276,25 @@
   object-fit: contain;
   border-radius: 8px;
   background: #fff;
+}
+
+.tl-open {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f5d3e;
+}
+
+.tl-preview-link:hover .tl-open {
+  text-decoration: underline;
+}
+
+.tl-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #8a8275;
 }
 
 /* Per-card selection checkbox */

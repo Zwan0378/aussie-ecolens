@@ -108,8 +108,23 @@ function ThumbnailLookup({ onClose }) {
             <div className="tl-result-label">Full-size image URL</div>
             <code className="tl-url">{result.fullUrl}</code>
             {result.preview && (
-              <img className="tl-preview" src={result.preview} alt="Full-size preview" />
+              <a
+                className="tl-preview-link"
+                href={result.preview}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open the full-size image in a new tab"
+              >
+                <img className="tl-preview" src={result.preview} alt="Full-size preview" />
+                <span className="tl-open">Open full image ↗</span>
+              </a>
             )}
+            <p className="tl-note">
+              The stored URL above is the canonical mapping result. The bucket is
+              private (least-privilege), so the image opens through a short-lived
+              signed link — opening the raw stored URL directly returns Access
+              Denied by design.
+            </p>
           </div>
         )}
 
