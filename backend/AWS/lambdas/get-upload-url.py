@@ -2,7 +2,6 @@ import os
 import json
 import boto3
 import uuid
-from datetime import datetime
 
 s3 = boto3.client('s3')
 
@@ -47,9 +46,11 @@ def lambda_handler(event, context):
                 'body': json.dumps({'duplicate': True, 'md5': md5}),
             }
 
-        # Use UTC + UUID prefix to avoid collisions
-        now = datetime.utcnow()
-        key = f"uploads/{now.year}/{now.month:02d}/{now.day:02d}/{uuid.uuid4()}-{filename}"
+        # Short random prefix keeps the key unique so two different files with the
+        # same name don't overwrite each other (the thumbnail name is derived from
+        # this key downstream). NOTE: the 'uploads/' prefix is REQUIRED — the S3
+        # event trigger that runs the ML Lambda filters on it, so it must stay.
+        key = f"uploads/{uuid.uuid4().hex[:8]}-{filename}"
 
         presigned_url = s3.generate_presigned_url(
             'put_object',
