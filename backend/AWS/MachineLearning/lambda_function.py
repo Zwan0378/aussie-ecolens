@@ -315,90 +315,15 @@ def post_to_gcp(payload):
         print(f'Failed to post to GCP ingest: {e}')
 
 
-def _parse_s3_url(url):
-    """https://{bucket}.s3[.region].amazonaws.com/{key} -> (bucket, key)."""
-    if not url or '://' not in url:
-        return None, None
-    host, _, key = url.split('://', 1)[1].partition('/')
-    if '.s3' not in host:
-        return None, None
-    bucket = host.split('.s3', 1)[0]
-    key = urllib.parse.unquote(key)
-    return (bucket or None), (key or None)
-
-
-def handle_delete_http(data):
-    """Delete S3 objects (full images + thumbnails) for the given URLs. Called by
-    GCP's delete endpoint so a delete removes storage objects, not just DB rows
-    (rubric 2.3.2). Idempotent + best-effort: missing objects are not an error.
-
-    Also clears the dedup marker dedup/{md5} for each deleted file: without this,
-    re-uploading an identical file after deleting it would be silently treated as
-    a duplicate and skipped (a confusing demo footgun). 'Delete' should mean the
-    file is truly gone, including from the dedup ledger."""
-    deleted = []
-    for url in (data.get('urls') or []):
-        bucket, key = _parse_s3_url(url)
-        if not bucket or not key:
-            continue
-        try:
-            s3.delete_object(Bucket=bucket, Key=key)
-            deleted.append(key)
-        except Exception as e:
-            print(f'Failed to delete s3://{bucket}/{key}: {e}')
-    for md5 in (data.get('md5s') or []):
-        marker_key = f'dedup/{md5}'
-        try:
-            s3.delete_object(Bucket=THUMBNAILS_BUCKET, Key=marker_key)
-            deleted.append(marker_key)
-        except Exception as e:
-            print(f'Failed to delete dedup marker {marker_key}: {e}')
-    return {
-        'statusCode': 200,
-        'headers': {'Content-Type': 'application/json'},
-        'body': json.dumps({'deleted': deleted, 'count': len(deleted)}),
-    }
-
-
-def handle_notify_http(data):
-    """Publish SNS email notifications for species that were MANUALLY added to
-    files via the tag-edit API. The S3-upload path already notifies on auto ML
-    tagging (the species "added" case); this covers the species "updated" case
-    from spec 4.4 ("added or updated to the system"). Per-species SNS
-    FilterPolicy still decides who actually receives an email, so we can publish
-    every added species unconditionally."""
-    species = data.get('species') or []
-    ref = data.get('ref') or 'an existing file'
-    seen = set()
-    published = []
-    for sp in species:
-        if not sp or sp in seen:
-            continue
-        seen.add(sp)
-        try:
-            sns.publish(
-                TopicArn=SNS_TOPIC_ARN,
-                Subject=f'Tag added: {sp}',
-                Message=f'The species "{sp}" was added to {ref} in EcoLens.',
-                MessageAttributes={
-                    'species': {'DataType': 'String', 'StringValue': sp}
-                },
-            )
-            published.append(sp)
-        except Exception as e:
-            print(f'Failed to publish manual-add notification for {sp}: {e}')
-    return {
-        'statusCode': 200,
-        'headers': {'Content-Type': 'application/json'},
-        'body': json.dumps({'notified': published, 'count': len(published)}),
-    }
-
-
 def handle_inference_http(event):
-    """Function URL handler: run ML on an uploaded image and return species (stores
-    nothing, for query-by-image), OR delete S3 objects when action == 'delete'."""
+    """Function URL handler: run ML on an uploaded image and return the detected
+    species, storing nothing (query-by-image, rubric 2.2.3). Delete/notify used to
+    live here too but moved to the dedicated `ecolens-ops` function behind the API
+    Gateway Cognito authorizer (no public endpoint)."""
     headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
-    if INTERNAL_API_KEY and headers.get('x-internal-key') != INTERNAL_API_KEY:
+    # Service-to-service (GCP query-by-image). FAIL CLOSED: reject if the shared
+    # key is unset OR doesn't match (the old check failed OPEN when unset).
+    if not INTERNAL_API_KEY or headers.get('x-internal-key') != INTERNAL_API_KEY:
         return {'statusCode': 401, 'body': json.dumps({'error': 'unauthorized'})}
 
     raw = event.get('body') or ''
@@ -408,12 +333,6 @@ def handle_inference_http(event):
         data = json.loads(raw) if raw else {}
     except Exception:
         data = {}
-
-    if data.get('action') == 'delete':
-        return handle_delete_http(data)
-
-    if data.get('action') == 'notify':
-        return handle_notify_http(data)
 
     image_b64 = data.get('image_b64')
     if not image_b64:
