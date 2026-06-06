@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../api/client'
 import SpeciesSelect from './SpeciesSelect'
 import { commonToSci } from '../data/species'
+import { canEdit, canDelete } from '../lib/ownership'
 
 // Bulk actions over the selected cards (rubric 3.3 + 2.3.1 binary ops). One API
 // call carries many urls: { urls:[...], tags, operation } with operation 1=add,
@@ -14,8 +15,12 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
   const [counts, setCounts] = useState({})
   const [busy, setBusy] = useState(false)
 
-  const urls = items.map((i) => i.url)
-  const ids = items.map((i) => i.id)
+  // Ownership: bulk-edit only items you own or were shared on; bulk-delete only
+  // items you own (unowned/legacy stay open). A mixed selection touches just the
+  // allowed subset — matching the backend, so the optimistic UI never claims a
+  // change the server actually skipped.
+  const editableItems = items.filter(canEdit)
+  const deletableItems = items.filter(canDelete)
 
   const reset = () => {
     setMode(null)
@@ -25,7 +30,7 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
   }
 
   const applyEdit = async () => {
-    if (!species.length) return
+    if (!species.length || !editableItems.length) return
     setBusy(true)
     try {
       const tags = {}
@@ -33,8 +38,8 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
         const n = parseInt(counts[s], 10)
         tags[s] = operation === 1 ? (!n || n < 1 ? 1 : n) : 1
       })
-      await api.updateTags({ urls, tags, operation })
-      items.forEach((it) => {
+      await api.updateTags({ urls: editableItems.map((i) => i.url), tags, operation })
+      editableItems.forEach((it) => {
         const next = { ...(it.tags || {}) }
         if (operation === 1) species.forEach((s) => (next[s] = tags[s]))
         else species.forEach((s) => delete next[s])
@@ -51,10 +56,11 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
   }
 
   const applyDelete = async () => {
+    if (!deletableItems.length) return
     setBusy(true)
     try {
-      await api.deleteFiles(urls)
-      ids.forEach((id) => onDelete?.(id))
+      await api.deleteFiles(deletableItems.map((i) => i.url))
+      deletableItems.forEach((it) => onDelete?.(it.id))
       reset()
       onClear()
     } catch (e) {
@@ -141,13 +147,23 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
                 {operation === 1
                   ? 'Adds (or updates the count of) these species on all selected files.'
                   : 'Removes these species from all selected files (ignored where not present).'}
+                {editableItems.length < items.length && (
+                  <>
+                    {' '}
+                    <strong>
+                      {editableItems.length === 0
+                        ? 'None of these are yours to edit.'
+                        : `Only ${editableItems.length} of ${items.length} are yours to edit — the rest are skipped.`}
+                    </strong>
+                  </>
+                )}
               </p>
 
               <div className="modal-actions">
                 <button className="btn-pill btn-pill-secondary" onClick={reset} disabled={busy}>
                   Cancel
                 </button>
-                <button className="btn-pill btn-pill-primary" onClick={applyEdit} disabled={busy || !species.length}>
+                <button className="btn-pill btn-pill-primary" onClick={applyEdit} disabled={busy || !species.length || !editableItems.length}>
                   {busy ? 'Saving…' : 'Apply'}
                 </button>
               </div>
@@ -163,13 +179,21 @@ function BulkActionBar({ items, onClear, onDelete, onUpdate }) {
               <h3 className="modal-title">Delete {items.length} observations?</h3>
               <p className="modal-body">
                 This permanently removes the selected files, their thumbnails, and all their tags from the archive.
+                {deletableItems.length < items.length && (
+                  <>
+                    {' '}
+                    {deletableItems.length === 0
+                      ? 'None of the selected files are yours to delete.'
+                      : `Only ${deletableItems.length} of ${items.length} are yours to delete; the rest stay.`}
+                  </>
+                )}
               </p>
               <div className="modal-actions">
                 <button className="btn-pill btn-pill-secondary" onClick={reset} disabled={busy}>
                   Cancel
                 </button>
-                <button className="btn-pill btn-pill-danger" onClick={applyDelete} disabled={busy}>
-                  {busy ? 'Deleting…' : 'Delete all'}
+                <button className="btn-pill btn-pill-danger" onClick={applyDelete} disabled={busy || !deletableItems.length}>
+                  {busy ? 'Deleting…' : deletableItems.length < items.length ? `Delete ${deletableItems.length}` : 'Delete all'}
                 </button>
               </div>
             </div>

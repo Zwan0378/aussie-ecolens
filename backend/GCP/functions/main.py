@@ -10,6 +10,8 @@ from handlers import (
     query_by_image,
     update_tags,
     delete_files,
+    claim_media,
+    share_media,
 )
 
 
@@ -25,13 +27,18 @@ def gcp_api(request):
     /gcp/query/thumbnail
     /gcp/query/by-image
     /gcp/tags/update
+    /gcp/tags/share
     /gcp/files/delete
+    /gcp/media/claim
     """
 
     path = request.path.rstrip("/")
 
     if path.endswith("/gcp/media/recent"):
         return recent_media(request)
+
+    if path.endswith("/gcp/media/claim"):
+        return claim_media(request)
 
     if path.endswith("/gcp/internal/media"):
         return ingest_media(request)
@@ -50,6 +57,9 @@ def gcp_api(request):
 
     if path.endswith("/gcp/tags/update"):
         return update_tags(request)
+
+    if path.endswith("/gcp/tags/share"):
+        return share_media(request)
 
     if path.endswith("/gcp/files/delete"):
         return delete_files(request)

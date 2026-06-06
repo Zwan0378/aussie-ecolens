@@ -25,13 +25,27 @@ function getIdToken() {
   return _user?.id_token ?? readUserFromStorage()?.id_token ?? null
 }
 
-function getUserEmail() {
+export function getUserEmail() {
   if (_user?.profile?.email) return _user.profile.email
   const token = getIdToken()
   if (!token) return null
   try {
     const payload = JSON.parse(atob(token.split('.')[1]))
     return payload.email || null
+  } catch {
+    return null
+  }
+}
+
+// Cognito user id (the JWT `sub`). Stable per user — the ownership key the
+// backend stores (owner_sub) comes from this same claim on the verified token.
+export function getUserSub() {
+  if (_user?.profile?.sub) return _user.profile.sub
+  const token = getIdToken()
+  if (!token) return null
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    return payload.sub || null
   } catch {
     return null
   }
@@ -120,6 +134,22 @@ const realApi = {
     apiCall('/gcp/files/delete', {
       method: 'POST',
       body: JSON.stringify({ urls }),
+    }),
+
+  // Record the signed-in user as the owner of the file they just uploaded
+  // (by checksum). Called right after a successful S3 PUT — see UploadBand.
+  claimMedia: (md5) =>
+    apiCall('/gcp/media/claim', {
+      method: 'POST',
+      body: JSON.stringify({ md5 }),
+    }),
+
+  // Owner-only: grant (operation 1) / revoke (operation 0) another user's
+  // permission to edit a file's tags, by email.
+  shareMedia: ({ url, email, operation }) =>
+    apiCall('/gcp/tags/share', {
+      method: 'POST',
+      body: JSON.stringify({ url, email, operation }),
     }),
 
   getUploadUrl: ({ filename, contentType, md5 }) =>

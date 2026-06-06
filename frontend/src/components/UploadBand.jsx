@@ -85,6 +85,15 @@ function UploadBand() {
           throw new Error(`S3 upload failed: ${res.status}`)
         }
 
+        // Claim ownership of this upload (by checksum). Best-effort + non-fatal:
+        // the upload already succeeded, and the GCP claim bridges the race with
+        // async ML ingest, so a transient failure here must not fail the upload.
+        try {
+          if (md5) await api.claimMedia(md5)
+        } catch (claimErr) {
+          console.warn('Ownership claim failed (non-fatal):', claimErr)
+        }
+
         setUploadProgress(`✓ Uploaded ${file.name}`)
         console.log('Uploaded:', { filename: file.name, key })
       } catch (err) {

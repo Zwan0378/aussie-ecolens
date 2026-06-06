@@ -11,7 +11,7 @@ except ImportError:  # Pillow missing -> query-by-image still works, just no pre
     Image = None
     _RESAMPLE = None
 
-from auth import require_auth
+from auth import require_auth, get_caller
 from utils import add_cors_headers, handle_options, build_public_s3_url, tags_from_species_list
 from firestore_service import (
     list_recent_media,
@@ -21,6 +21,8 @@ from firestore_service import (
     update_media_tags,
     delete_media_by_urls,
     upsert_media_by_md5,
+    claim_media_by_md5,
+    set_media_editor,
 )
 
 AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
@@ -187,6 +189,7 @@ def update_tags(request):
     if auth_error:
         return auth_error
 
+    caller = get_caller(request)
     body = request.get_json(silent=True) or {}
     urls = body.get("urls", [])
     new_tags = body.get("tags", {})
@@ -203,7 +206,7 @@ def update_tags(request):
         return add_cors_headers(response)
 
     try:
-        modified = update_media_tags(urls, new_tags, operation)
+        modified = update_media_tags(urls, new_tags, operation, caller=caller)
     except ValueError as e:
         response = jsonify({"error": str(e)})
         response.status_code = 400
@@ -229,6 +232,7 @@ def delete_files(request):
     if auth_error:
         return auth_error
 
+    caller = get_caller(request)
     body = request.get_json(silent=True) or {}
     urls = body.get("urls", [])
 
@@ -237,10 +241,77 @@ def delete_files(request):
         response.status_code = 400
         return add_cors_headers(response)
 
-    deleted, s3_targets, md5s = delete_media_by_urls(urls)
+    deleted, s3_targets, md5s = delete_media_by_urls(urls, caller=caller)
     _delete_s3_objects(s3_targets, md5s, request.headers.get("Authorization", ""))
 
     response = jsonify({"success": True, "deleted": deleted})
+    return add_cors_headers(response)
+
+
+def claim_media(request):
+    """Record the caller as the owner of the file they just uploaded (by md5).
+    Called by the frontend right after a successful S3 PUT. Owner capture can't
+    happen at ingest time because ML ingest runs service-to-service with no
+    end-user token — see claim_media_by_md5 for the create/race handling."""
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    caller = get_caller(request)
+    if not caller or not caller.get("sub"):
+        response = jsonify({"error": "No caller identity in token"})
+        response.status_code = 401
+        return add_cors_headers(response)
+
+    body = request.get_json(silent=True) or {}
+    md5 = body.get("md5")
+    if not md5:
+        response = jsonify({"error": "Missing md5"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    status = claim_media_by_md5(md5, caller["sub"], caller.get("email"))
+    response = jsonify({"success": True, "status": status})
+    return add_cors_headers(response)
+
+
+def share_media(request):
+    """Owner-only: grant (operation 1) or revoke (operation 0) another user's
+    permission to EDIT a file's tags, by email. Delete stays owner-only. The
+    tutor's "users should have the option to share / allow others to edit"."""
+    if request.method == "OPTIONS":
+        return handle_options()
+
+    auth_error = require_auth(request)
+    if auth_error:
+        return auth_error
+
+    caller = get_caller(request)
+    body = request.get_json(silent=True) or {}
+    url = body.get("url")
+    email = body.get("email")
+    operation = body.get("operation", 1)
+
+    if not url or not email:
+        response = jsonify({"error": "Missing url or email"})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    try:
+        editors = set_media_editor(url, email, operation, caller)
+    except PermissionError as e:
+        response = jsonify({"error": str(e)})
+        response.status_code = 403
+        return add_cors_headers(response)
+    except ValueError as e:
+        response = jsonify({"error": str(e)})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    response = jsonify({"success": True, "editors": editors})
     return add_cors_headers(response)
 
 
