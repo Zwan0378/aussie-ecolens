@@ -1,7 +1,15 @@
 import os
 import base64
+from io import BytesIO
 import requests
 from flask import jsonify
+
+try:
+    from PIL import Image
+    _RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
+except ImportError:  # Pillow missing -> query-by-image still works, just no pre-shrink
+    Image = None
+    _RESAMPLE = None
 
 from auth import require_auth
 from utils import add_cors_headers, handle_options, build_public_s3_url, tags_from_species_list
@@ -21,6 +29,30 @@ AWS_INFERENCE_API_URL = os.environ.get("AWS_INFERENCE_API_URL")
 # end-user's JWT (see below) — no service secret, no public endpoint. If
 # AWS_OPS_API_URL is unset, delete/notify no-op (logged).
 AWS_OPS_API_URL = os.environ.get("AWS_OPS_API_URL")
+
+# AWS Lambda's synchronous invoke caps the request body at 6 MB and base64
+# inflates it ~33%, so a query image over ~4.5 MB would 413 on the GCP->Lambda
+# hop. Detection needs no full resolution, so shrink oversized query images
+# before forwarding. Only images above the byte budget pay the decode/re-encode.
+QUERY_MAX_DIM = int(os.environ.get("QUERY_MAX_DIM", "1600"))
+_INFERENCE_BYTE_BUDGET = 4 * 1024 * 1024  # ~4MB raw -> ~5.3MB base64, safe < 6MB
+
+
+def _shrink_for_inference(raw):
+    """Downscale an oversized query image so the base64 body stays under AWS
+    Lambda's 6 MB limit (rubric 2.2.3 must not 413 on big photos). No-op for
+    already-small images or if Pillow is unavailable."""
+    if Image is None or len(raw) <= _INFERENCE_BYTE_BUDGET:
+        return raw
+    try:
+        img = Image.open(BytesIO(raw)).convert("RGB")
+        img.thumbnail((QUERY_MAX_DIM, QUERY_MAX_DIM), _RESAMPLE)
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        return buf.getvalue()
+    except Exception as e:
+        print(f"query image shrink failed, sending original: {e}")
+        return raw
 
 
 def _delete_s3_objects(urls, md5s=None, user_auth=None):
@@ -295,7 +327,8 @@ def query_by_image(request):
         return add_cors_headers(response)
 
     try:
-        img_b64 = base64.b64encode(image.read()).decode("utf-8")
+        raw = _shrink_for_inference(image.read())
+        img_b64 = base64.b64encode(raw).decode("utf-8")
         request_headers = {"Content-Type": "application/json"}
         internal_key = os.environ.get("INTERNAL_API_KEY")
         if internal_key:

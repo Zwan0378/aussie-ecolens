@@ -3,6 +3,7 @@ import Nav from '../components/Nav'
 import UploadBand from '../components/UploadBand'
 import MediaGrid from '../components/MediaGrid'
 import { api } from '../api/client'
+import { downscaleImage } from '../utils/image'
 import '../styles/home.css'
 
 function Home() {
@@ -64,8 +65,11 @@ function Home() {
     setLoading(true)
     setError('')
     try {
+      // Shrink large photos so the GCP->AWS Lambda hop stays under the 6 MB
+      // synchronous-invoke limit (the query file is never stored — rubric 2.2.3).
+      const resized = await downscaleImage(file)
       const formData = new FormData()
-      formData.append('image', file)
+      formData.append('image', resized)
       const result = await api.searchByImage(formData)
       setMedia(result || [])
     } catch (err) {

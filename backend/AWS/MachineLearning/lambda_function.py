@@ -27,6 +27,11 @@ SNIP_SIZE = int(os.environ.get('SNIP_SIZE', '600'))
 THUMB_SIZE = int(os.environ.get('THUMB_SIZE', '512'))
 VIDEO_EXTS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v'}
 
+# High-quality downscaling filter for thumbnails. LANCZOS gives sharper results
+# than BILINEAR when shrinking; getattr keeps it working across Pillow versions
+# (Image.Resampling.LANCZOS on Pillow >= 9.1, Image.LANCZOS on older).
+RESAMPLE = getattr(Image, 'Resampling', Image).LANCZOS
+
 CLASSES = ['Alectura_lathami', 'Antechinus_agilis', 'Bos_taurus', 'Burhinus_grallarius', 'Canis_familiaris', 'Chalcophaps_longirostris', 'Colluricincla_harmonica', 'Corcorax_melanorhamphos', 'Dacelo_novaeguineae', 'Dama_dama', 'Eopsaltria_australis', 'Felis_catus', 'Geopelia_humeralis', 'Gymnorhina_tibicen', 'Homo_sapiens', 'Isoodon_macrourus', 'Lepus_europaeus', 'Macropus_giganteus', 'Menura_novaehollandiae', 'Mus_musculus', 'Oryctolagus_cuniculus', 'Perameles_nasuta', 'Pitta_versicolor', 'Rattus', 'Rattus_fuscipes', 'Rattus_rattus', 'Strepera_graculina', 'Sus_scrofa', 'Tachyglossus_aculeatus', 'Thylogale_stigmatica', 'Trichosurus_caninus', 'Trichosurus_cunninghami', 'Trichosurus_vulpecula', 'Varanus_varius', 'Vombatus_ursinus', 'Vulpes_vulpes', 'Wallabia_bicolor', 'Canis_dingo', 'Capra_hircus', 'Casuarius_casuarius', 'Heteromyias_cinereifrons', 'Hypsiprymnodon_moschatus', 'Megapodius_reinwardt', 'Notamacropus_rufogriseus', 'Orthonyx_spaldingii', 'Uromys_caudimaculatus']
 
 # Scientific -> common name, applied once at the AWS boundary so Firestore, SNS,
@@ -154,7 +159,7 @@ def mark_processed(md5, original_key):
 
 def generate_thumbnail(image_path, original_key):
     img = Image.open(image_path).convert('RGB')
-    img.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.BILINEAR)
+    img.thumbnail((THUMB_SIZE, THUMB_SIZE), RESAMPLE)
 
     base = os.path.basename(original_key)
     stem = os.path.splitext(base)[0]
