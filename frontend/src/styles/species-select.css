@@ -220,6 +220,58 @@
   color: #8a8275;
 }
 
+/* Thumbnail-URL lookup (rubric 2.2.2): paste/pick a thumbnail URL -> full URL */
+.tl-card {
+  max-width: 480px;
+}
+
+.tl-pick,
+.tl-input {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.tl-error {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #a32d2d;
+}
+
+.tl-result {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid rgba(26, 24, 21, 0.14);
+  border-radius: 12px;
+  background: #f7f4ee;
+}
+
+.tl-result-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a8275;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.tl-url {
+  display: block;
+  font-size: 12.5px;
+  color: #1a1815;
+  word-break: break-all;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.tl-preview {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}
+
 /* Per-card selection checkbox */
 .card-select {
   position: absolute;

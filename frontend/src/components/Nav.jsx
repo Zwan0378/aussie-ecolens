@@ -3,11 +3,13 @@ import { useAuth } from 'react-oidc-context'
 import { cognitoDomain, cognitoConfig } from '../config'
 import SubscriptionModal from './SubscriptionModal'
 import QueryBuilder from './QueryBuilder'
+import ThumbnailLookup from './ThumbnailLookup'
 
 function Nav({ searchValue, onSearchChange, onImageSearch, onHome, imageActive }) {
   const auth = useAuth()
   const [showSubs, setShowSubs] = useState(false)
   const [showBuilder, setShowBuilder] = useState(false)
+  const [showThumbLookup, setShowThumbLookup] = useState(false)
   const [anchorRect, setAnchorRect] = useState(null)
   const subsBtnRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -139,6 +141,17 @@ function Nav({ searchValue, onSearchChange, onImageSearch, onHome, imageActive }
               <polyline points="21 15 16 10 5 21" />
             </svg>
           </button>
+          <button
+            className="nav-img-search"
+            onClick={() => setShowThumbLookup(true)}
+            aria-label="Find full image by thumbnail URL"
+            title="Find full image by thumbnail URL"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+          </button>
           <input
             ref={fileInputRef}
             type="file"
@@ -170,6 +183,7 @@ function Nav({ searchValue, onSearchChange, onImageSearch, onHome, imageActive }
 
       {showSubs && <SubscriptionModal anchorRect={anchorRect} onClose={() => setShowSubs(false)} />}
       {showBuilder && <QueryBuilder onRunQuery={handleRunQuery} onClose={() => setShowBuilder(false)} />}
+      {showThumbLookup && <ThumbnailLookup onClose={() => setShowThumbLookup(false)} />}
     </nav>
   )
 }
