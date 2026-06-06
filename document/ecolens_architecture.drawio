@@ -1,115 +1,142 @@
 <mxfile host="app.diagrams.net">
-  <diagram name="EcoLens Architecture" id="ecolens-arch-v3">
-    <mxGraphModel dx="1422" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="900" math="0" shadow="0">
+  <diagram name="EcoLens Architecture" id="ecolens-arch-v4">
+    <mxGraphModel dx="1422" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="960" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
 
         <!-- ===== Cloud containers (drawn first = behind) ===== -->
         <mxCell id="awsBox" value="AWS Cloud" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=4 4;fillColor=none;strokeColor=#FF9900;fontSize=14;fontStyle=1;fontColor=#FF9900;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;">
-          <mxGeometry x="40" y="165" width="560" height="700" as="geometry" />
+          <mxGeometry x="40" y="160" width="600" height="775" as="geometry" />
         </mxCell>
         <mxCell id="gcpBox" value="GCP Cloud" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=4 4;fillColor=none;strokeColor=#4285F4;fontSize=14;fontStyle=1;fontColor=#4285F4;verticalAlign=top;align=right;spacingRight=14;spacingTop=6;">
-          <mxGeometry x="660" y="165" width="560" height="700" as="geometry" />
+          <mxGeometry x="700" y="160" width="520" height="775" as="geometry" />
         </mxCell>
 
         <!-- ===== Neutral: user + SPA ===== -->
         <mxCell id="u" value="End user" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=13;fontStyle=1;fontColor=#333333;">
-          <mxGeometry x="560" y="24" width="140" height="44" as="geometry" />
+          <mxGeometry x="600" y="20" width="140" height="40" as="geometry" />
         </mxCell>
         <mxCell id="spa" value="React SPA — Web UI" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#4285F4;fontSize=12;fontStyle=1;fontColor=#1A73E8;">
-          <mxGeometry x="558" y="100" width="144" height="48" as="geometry" />
+          <mxGeometry x="598" y="90" width="144" height="46" as="geometry" />
         </mxCell>
 
         <!-- ===== AWS nodes ===== -->
-        <mxCell id="cog" value="Cognito&#xa;User auth (JWT)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F54749;gradientDirection=north;fillColor=#B0084D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cognito;">
-          <mxGeometry x="86" y="235" width="68" height="68" as="geometry" />
+        <mxCell id="cog" value="Cognito&#xa;User auth (JWT)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F54749;gradientDirection=north;fillColor=#B0084D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cognito;">
+          <mxGeometry x="80" y="205" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="la" value="Lambda A&#xa;Presigned URL" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
-          <mxGeometry x="286" y="235" width="68" height="68" as="geometry" />
+        <mxCell id="apigw" value="API Gateway&#xa;HTTP API + Cognito JWT Authorizer" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.api_gateway;">
+          <mxGeometry x="500" y="205" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="apigw" value="API Gateway&#xa;HTTP API + Cognito Authorizer" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.api_gateway;">
-          <mxGeometry x="446" y="235" width="68" height="68" as="geometry" />
+
+        <mxCell id="la" value="Lambda A&#xa;get-upload-url&#xa;(presign PUT + dedup gate)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
+          <mxGeometry x="80" y="325" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="s3u" value="S3 — Uploads&#xa;Raw media" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
-          <mxGeometry x="86" y="375" width="68" height="68" as="geometry" />
+        <mxCell id="lc" value="Lambda C&#xa;subscriptions" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
+          <mxGeometry x="230" y="325" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="lb" value="Lambda B&#xa;tag · thumbnail · dedup · video" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
-          <mxGeometry x="286" y="375" width="68" height="68" as="geometry" />
+        <mxCell id="mu" value="Lambda&#xa;media-url&#xa;(presign GET → view)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
+          <mxGeometry x="380" y="325" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="s3m" value="S3 — Models&#xa;ML weights (swappable)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
-          <mxGeometry x="86" y="515" width="68" height="68" as="geometry" />
+        <mxCell id="ops" value="Lambda&#xa;ops&#xa;(delete S3 + notify)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
+          <mxGeometry x="520" y="325" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="s3t" value="S3 — Thumbnails&#xa;Previews + dedup marker" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
-          <mxGeometry x="286" y="515" width="68" height="68" as="geometry" />
+
+        <mxCell id="s3u" value="S3 — Uploads&#xa;Raw media (full-size)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
+          <mxGeometry x="80" y="455" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="sns" value="SNS&#xa;Email notifications" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sns;">
-          <mxGeometry x="86" y="655" width="68" height="68" as="geometry" />
+        <mxCell id="lb" value="Lambda B — ecolens-process-image (container)&#xa;S3-trigger: dedup · thumbnail · ML tag · video 1fps&#xa;Function URL: query-by-image inference" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
+          <mxGeometry x="300" y="455" width="68" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="lc" value="Lambda C&#xa;Subscriptions" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
-          <mxGeometry x="286" y="655" width="68" height="68" as="geometry" />
+        <mxCell id="s3m" value="S3 — Models&#xa;ML weights (swappable, env-driven)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
+          <mxGeometry x="520" y="455" width="68" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3t" value="S3 — Thumbnails&#xa;Previews + dedup/{md5} markers" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
+          <mxGeometry x="80" y="600" width="68" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="sns" value="SNS&#xa;Email notifications (per-species filter)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F34482;gradientDirection=north;fillColor=#BC1356;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sns;">
+          <mxGeometry x="300" y="600" width="68" height="68" as="geometry" />
         </mxCell>
         <mxCell id="email" value="Subscriber&#xa;email" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8F0;strokeColor=#BC1356;fontSize=11;fontColor=#7A0E37;">
-          <mxGeometry x="75" y="788" width="90" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="inf" value="Lambda — Inference&#xa;query-by-image (Function URL)" parent="1" vertex="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#F78E04;gradientDirection=north;fillColor=#D05C17;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
-          <mxGeometry x="286" y="782" width="68" height="68" as="geometry" />
+          <mxGeometry x="285" y="745" width="90" height="50" as="geometry" />
         </mxCell>
 
         <!-- ===== GCP nodes ===== -->
-        <mxCell id="gcf" value="Cloud Function&#xa;Query/data APIs · JWKS verify" parent="1" vertex="1" style="html=1;fillColor=#5184F3;strokeColor=none;verticalAlign=top;labelPosition=center;verticalLabelPosition=bottom;align=center;spacingTop=-4;fontSize=11;fontStyle=1;fontColor=#333333;shape=mxgraph.gcp2.hexIcon;prIcon=cloud_functions;">
-          <mxGeometry x="808" y="373" width="84" height="72" as="geometry" />
+        <mxCell id="gcf" value="Cloud Function (gcp-api)&#xa;Query / data APIs · JWKS verify (multi-pool)" parent="1" vertex="1" style="html=1;fillColor=#5184F3;strokeColor=none;verticalAlign=top;labelPosition=center;verticalLabelPosition=bottom;align=center;spacingTop=-4;fontSize=10;fontStyle=1;fontColor=#333333;shape=mxgraph.gcp2.hexIcon;prIcon=cloud_functions;">
+          <mxGeometry x="860" y="400" width="84" height="72" as="geometry" />
         </mxCell>
-        <mxCell id="fs" value="Cloud Firestore&#xa;Tags + URLs metadata DB" parent="1" vertex="1" style="html=1;fillColor=#5184F3;strokeColor=none;verticalAlign=top;labelPosition=center;verticalLabelPosition=bottom;align=center;spacingTop=-4;fontSize=11;fontStyle=1;fontColor=#333333;shape=mxgraph.gcp2.hexIcon;prIcon=cloud_firestore;">
-          <mxGeometry x="808" y="564" width="84" height="72" as="geometry" />
-        </mxCell>
-
-        <!-- ===== Legend ===== -->
-        <mxCell id="legend" value="Flow:&#xa;① Login (OIDC) → JWT&#xa;② Get upload URL → ③ PUT file to S3 (presigned)&#xa;④ S3 event triggers Lambda B&#xa;⑤ Cross-cloud write to Firestore (X-Internal-Key)&#xa;⑥ Queries with Bearer JWT (verified via Cognito JWKS)&#xa;⑦ Query-by-image: GCP → AWS inference → tags&#xa;⑧ Manage subscriptions&#xa;② &amp; ⑧ enter via API Gateway (Cognito Authorizer)&#xa;Red = cross-cloud link" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDF5;strokeColor=#C9A24B;fontSize=11;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;fontColor=#5A4A1A;">
-          <mxGeometry x="672" y="675" width="520" height="180" as="geometry" />
+        <mxCell id="fs" value="Cloud Firestore&#xa;Tags + URLs metadata DB" parent="1" vertex="1" style="html=1;fillColor=#5184F3;strokeColor=none;verticalAlign=top;labelPosition=center;verticalLabelPosition=bottom;align=center;spacingTop=-4;fontSize=10;fontStyle=1;fontColor=#333333;shape=mxgraph.gcp2.hexIcon;prIcon=cloud_firestore;">
+          <mxGeometry x="860" y="600" width="84" height="72" as="geometry" />
         </mxCell>
 
-        <!-- ===== Edges ===== -->
+        <!-- ===== Compact colour key (NOT the flow — flow lives in the report) ===== -->
+        <mxCell id="key" value="Key&#xa;Red = cross-cloud call&#xa;Dashed = verify / read-only&#xa;Solid = data / invoke" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDF5;strokeColor=#C9A24B;fontSize=11;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;fontColor=#5A4A1A;">
+          <mxGeometry x="960" y="770" width="240" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== EDGES ===================== -->
+
         <!-- user -> SPA -->
         <mxCell id="e2" parent="1" source="u" target="spa" edge="1" value="uses" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <!-- SPA -> Cognito (over the top, into Cognito top) -->
-        <mxCell id="e1" parent="1" source="spa" target="cog" edge="1" value="① Login → JWT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <!-- SPA -> Cognito (login) -->
+        <mxCell id="e1" parent="1" source="spa" target="cog" edge="1" value="① Login (OIDC) → JWT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.4;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="601" y="185" /><mxPoint x="120" y="185" /></Array>
+            <Array as="points"><mxPoint x="586" y="110" /><mxPoint x="100" y="110" /></Array>
           </mxGeometry>
         </mxCell>
 
-        <!-- SPA -> API Gateway (authenticated user calls: upload-url + subscriptions) -->
-        <mxCell id="e3" parent="1" source="spa" target="apigw" edge="1" value="② upload-url · ⑧ subscriptions (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.55;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <!-- SPA -> API Gateway (authenticated user calls) -->
+        <mxCell id="e3" parent="1" source="spa" target="apigw" edge="1" value="② upload-url · subscriptions · media-url (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="637" y="210" /><mxPoint x="480" y="210" /></Array>
+            <Array as="points"><mxPoint x="627" y="180" /><mxPoint x="534" y="180" /></Array>
           </mxGeometry>
         </mxCell>
-        <!-- API Gateway -> Lambda A (presigned URL) -->
-        <mxCell id="e3b" parent="1" source="apigw" target="la" edge="1" value="② → presigned URL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
+
+        <!-- API Gateway -> Cognito (JWT authorizer) -->
+        <mxCell id="eauth" parent="1" source="apigw" target="cog" edge="1" value="verify JWT (Authorizer)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.2;dashed=1;dashPattern=8 4;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.3;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <!-- API Gateway -> Cognito (JWT Authorizer verifies token before invoking Lambda) -->
-        <mxCell id="eauth" parent="1" source="apigw" target="cog" edge="1" value="verify JWT (Authorizer)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.2;dashed=1;dashPattern=8 4;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;">
+
+        <!-- API Gateway -> Lambda A -->
+        <mxCell id="e3b" parent="1" source="apigw" target="la" edge="1" value="→ presigned PUT URL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="466" y="215" /><mxPoint x="133" y="215" /></Array>
+            <Array as="points"><mxPoint x="500" y="283" /><mxPoint x="114" y="283" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <!-- API Gateway -> Lambda C -->
+        <mxCell id="e15" parent="1" source="apigw" target="lc" edge="1" value="→ subscriptions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.15;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="510" y="293" /><mxPoint x="264" y="293" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <!-- API Gateway -> Lambda media-url -->
+        <mxCell id="emu" parent="1" source="apigw" target="mu" edge="1" value="→ presign GET" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="520" y="303" /><mxPoint x="414" y="303" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <!-- API Gateway -> Lambda ops -->
+        <mxCell id="eops" parent="1" source="apigw" target="ops" edge="1" value="→ delete · notify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="554" y="299" /></Array>
           </mxGeometry>
         </mxCell>
 
-        <!-- SPA -> S3 Uploads (down the far-left margin, into S3 left side) -->
-        <mxCell id="e4" parent="1" source="spa" target="s3u" edge="1" value="③ PUT file" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;">
+        <!-- SPA -> S3 Uploads (presigned PUT, direct browser->S3) -->
+        <mxCell id="e4" parent="1" source="spa" target="s3u" edge="1" value="③ PUT file (presigned)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="60" y="124" /><mxPoint x="60" y="409" /></Array>
+            <Array as="points"><mxPoint x="58" y="122" /><mxPoint x="58" y="489" /></Array>
           </mxGeometry>
         </mxCell>
 
-        <!-- API Gateway -> Lambda C (subscriptions), down the clear right channel -->
-        <mxCell id="e15" parent="1" source="apigw" target="lc" edge="1" value="⑧ → subscriptions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5F5E5A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
+        <!-- Lambda A -> S3 Thumbnails (read dedup marker, pre-upload gate) -->
+        <mxCell id="ededup" parent="1" source="la" target="s3t" edge="1" value="read dedup marker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="480" y="689" /></Array>
+            <Array as="points"><mxPoint x="170" y="359" /><mxPoint x="170" y="585" /><mxPoint x="114" y="585" /></Array>
           </mxGeometry>
         </mxCell>
 
@@ -118,23 +145,21 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <!-- Lambda B -> S3 Models (read weights) -->
-        <mxCell id="e6" parent="1" source="lb" target="s3m" edge="1" value="read weights" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.65;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="220" y="419" /><mxPoint x="220" y="549" /></Array>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- Lambda B -> S3 Thumbnails -->
-        <mxCell id="e7" parent="1" source="lb" target="s3t" edge="1" value="write thumbnail" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <!-- Lambda B -> S3 Models -->
+        <mxCell id="e6" parent="1" source="lb" target="s3m" edge="1" value="read weights" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <!-- Lambda B -> SNS (publish) -->
-        <mxCell id="e8" parent="1" source="lb" target="sns" edge="1" value="publish (species)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#BC1356;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.85;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <!-- Lambda B -> S3 Thumbnails (write thumbnail) -->
+        <mxCell id="e7" parent="1" source="lb" target="s3t" edge="1" value="write thumbnail" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="240" y="433" /><mxPoint x="240" y="655" /></Array>
+            <Array as="points"><mxPoint x="200" y="502" /><mxPoint x="200" y="634" /></Array>
           </mxGeometry>
+        </mxCell>
+
+        <!-- Lambda B -> SNS (auto publish on upload) -->
+        <mxCell id="e8" parent="1" source="lb" target="sns" edge="1" value="publish (auto, on upload)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#BC1356;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
         <!-- SNS -> email -->
@@ -143,13 +168,45 @@
         </mxCell>
 
         <!-- Lambda C -> SNS (filter policy) -->
-        <mxCell id="e16" parent="1" source="lc" target="sns" edge="1" value="filter policy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#BC1356;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e16" parent="1" source="lc" target="sns" edge="1" value="filter policy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#BC1356;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="264" y="634" /></Array>
+          </mxGeometry>
         </mxCell>
 
-        <!-- Lambda B -> Cloud Function (cross-cloud, RED) -->
-        <mxCell id="e10" parent="1" source="lb" target="gcf" edge="1" value="⑤ POST /internal/media (X-Internal-Key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;">
-          <mxGeometry relative="1" as="geometry" />
+        <!-- Lambda media-url -> S3 Uploads (presign GET) -->
+        <mxCell id="emu2" parent="1" source="mu" target="s3u" edge="1" value="presign GET (orig + thumb)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="400" y="425" /><mxPoint x="114" y="425" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Lambda ops -> S3 Thumbnails (delete) -->
+        <mxCell id="eopsS3" parent="1" source="ops" target="s3t" edge="1" value="delete (orig + thumb + dedup)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="568" y="700" /><mxPoint x="114" y="700" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Lambda ops -> SNS (manual-add publish) -->
+        <mxCell id="eopsSns" parent="1" source="ops" target="sns" edge="1" value="publish (manual tag-add)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#BC1356;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="554" y="545" /><mxPoint x="347" y="545" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Lambda B -> Cloud Function (cross-cloud write, RED) -->
+        <mxCell id="e10" parent="1" source="lb" target="gcf" edge="1" value="⑤ ingest /gcp/internal/media (X-Internal-Key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.4;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="820" y="479" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Cloud Function -> Lambda B (cross-cloud query-by-image, RED dashed) -->
+        <mxCell id="e14" parent="1" source="gcf" target="lb" edge="1" value="⑦ query-by-image (X-Internal-Key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2;dashed=1;endArrow=classic;endFill=1;fontSize=10;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.85;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="820" y="505" /></Array>
+          </mxGeometry>
         </mxCell>
 
         <!-- Cloud Function -> Firestore -->
@@ -160,23 +217,24 @@
         <!-- SPA -> Cloud Function (cross-cloud queries, RED) -->
         <mxCell id="e12" parent="1" source="spa" target="gcf" edge="1" value="⑥ Queries (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="850" y="124" /></Array>
+            <Array as="points"><mxPoint x="900" y="113" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Cloud Function -> API Gateway (cross-cloud delete/notify, forwards USER JWT, RED) -->
+        <mxCell id="exc" parent="1" source="gcf" target="apigw" edge="1" value="delete / notify (forwards user JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2;endArrow=classic;endFill=1;fontSize=10;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=0.15;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="873" y="192" /><mxPoint x="548" y="192" /></Array>
           </mxGeometry>
         </mxCell>
 
         <!-- Cloud Function -> Cognito (verify JWT via JWKS, over the top) -->
-        <mxCell id="e13" parent="1" source="gcf" target="cog" edge="1" value="verify JWT (JWKS)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4285F4;strokeWidth=1.5;dashed=1;dashPattern=8 4;endArrow=classic;endFill=1;fontSize=10;fontColor=#1A73E8;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.2;entryY=0;entryDx=0;entryDy=0;">
+        <mxCell id="e13" parent="1" source="gcf" target="cog" edge="1" value="verify JWT (JWKS, multi-pool)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4285F4;strokeWidth=1.5;dashed=1;dashPattern=8 4;endArrow=classic;endFill=1;fontSize=10;fontColor=#1A73E8;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="833" y="145" /><mxPoint x="100" y="145" /></Array>
+            <Array as="points"><mxPoint x="885" y="178" /><mxPoint x="128" y="178" /></Array>
           </mxGeometry>
         </mxCell>
 
-        <!-- Cloud Function -> Inference (query-by-image, RED dashed) -->
-        <mxCell id="e14" parent="1" source="gcf" target="inf" edge="1" value="⑦ query-by-image" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2;dashed=1;endArrow=classic;endFill=1;fontSize=10;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="630" y="431" /><mxPoint x="630" y="816" /></Array>
-          </mxGeometry>
-        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
