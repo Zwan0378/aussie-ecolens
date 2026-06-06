@@ -4,7 +4,7 @@ import { cognitoDomain, cognitoConfig } from '../config'
 import SubscriptionModal from './SubscriptionModal'
 import QueryBuilder from './QueryBuilder'
 
-function Nav({ searchValue, onSearchChange, onImageSearch }) {
+function Nav({ searchValue, onSearchChange, onImageSearch, onHome, imageActive }) {
   const auth = useAuth()
   const [showSubs, setShowSubs] = useState(false)
   const [showBuilder, setShowBuilder] = useState(false)
@@ -63,7 +63,15 @@ function Nav({ searchValue, onSearchChange, onImageSearch }) {
   return (
     <nav className="nav">
       <div className="container nav-inner">
-        <a href="#" className="logo">
+        <a
+          href="#"
+          className="logo"
+          onClick={(e) => {
+            e.preventDefault()
+            onHome?.()
+          }}
+          title="Back to all observations"
+        >
           <span className="logo-mark">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M6.5 6.5h.01" />
@@ -88,6 +96,19 @@ function Nav({ searchValue, onSearchChange, onImageSearch }) {
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
           />
+          {(searchValue || imageActive) && (
+            <button
+              className="nav-search-clear"
+              onClick={() => onHome?.()}
+              aria-label="Clear search"
+              title="Clear search and return to all observations"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          )}
           <button
             className="nav-img-search nav-img-search-2nd"
             onClick={() => setShowBuilder(true)}

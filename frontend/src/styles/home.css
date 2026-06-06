@@ -92,7 +92,7 @@
 .nav-search input {
   width: 100%;
   height: 44px;
-  padding: 0 76px 0 44px;
+  padding: 0 110px 0 44px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bg-elevated);
@@ -436,34 +436,49 @@
   padding-left: 2px;
 }
 
+/* Tags now live in the card body (below the thumbnail) so they never cover the
+   animal or collide with the top-left select checkbox — cleaner preview, and
+   the species read like a proper caption. */
 .card-tags {
-  position: absolute;
-  top: 14px;
-  left: 14px;
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  max-width: calc(100% - 70px);
+  flex: 1;
+  min-width: 0;
 }
 
 .card-tag {
-  padding: 5px 11px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  padding: 4px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.card-tag-empty {
+  color: var(--ink-muted);
+  font-style: italic;
+  background: transparent;
+  border-color: transparent;
 }
 
 .card-body {
   padding: 12px 14px;
   display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   border-top: 1px solid var(--line);
+}
+
+.card-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .card-action {
@@ -818,6 +833,31 @@
 /* second icon button (query builder) sits to the left of image-search */
 .nav-img-search-2nd {
   right: 42px;
+}
+
+/* Clear (×) button — one click back to all observations from any search,
+   including image search where the text box is already empty. Sits left of the
+   query-builder + image-search icons. */
+.nav-search-clear {
+  position: absolute;
+  right: 76px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.nav-search-clear:hover {
+  color: var(--ink);
+  background: var(--bg);
 }
 
 /* ─── Lightbox ─── */

@@ -57,6 +57,22 @@ function Home() {
     setSearchQuery(val)
   }
 
+  // Reset back to the landing view (Recent observations). Used by the EcoLens
+  // logo and the search-box clear (×) button so there's always a one-click way
+  // out of any search — including image search, where the box is already empty
+  // and clearing text alone wouldn't trigger a reload.
+  const goHome = () => {
+    imageModeRef.current = false
+    setImageSearch(false)
+    setActiveQuery('')
+    setError('')
+    if (searchQuery) {
+      setSearchQuery('') // debounce effect re-runs and reloads Recent
+    } else {
+      loadRecent() // image-search mode: box is already empty, reload now
+    }
+  }
+
   const handleImageSearch = async (file) => {
     imageModeRef.current = true
     setImageSearch(true)
@@ -131,6 +147,8 @@ function Home() {
         searchValue={searchQuery}
         onSearchChange={handleSearchChange}
         onImageSearch={handleImageSearch}
+        onHome={goHome}
+        imageActive={imageSearch}
       />
 
       <main className="container page-top">
