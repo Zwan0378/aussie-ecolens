@@ -241,19 +241,40 @@ def extract_video_frames(video_path):
 
 
 def process_video(video_path):
+    # Per the tutor's official ruling: for a video, the tag count for species X
+    # is the MAXIMUM per-frame box count of X across all extracted (1 fps)
+    # frames — not the sum across frames, not the unique-individual count.
+    # Example: frame1 has Sus_scrofa=4, frame2 has Sus_scrofa=1 -> Sus_scrofa=4.
+    # We emit max_counts[sp] copies of sp's best-confidence detection so the
+    # downstream tags_from_species_list (GCP utils.py) — which counts list
+    # occurrences — yields exactly {sp: max_counts[sp]}. publish_notifications
+    # already de-dupes by species, so repeated entries still send one email per
+    # species.
     frames = extract_video_frames(video_path)
-    merged = {}
+    max_counts = {}
+    best_per_species = {}
 
     for frame_path in frames:
         results = detect_and_classify(frame_path)
+        frame_counts = {}
         for r in results:
             sp = r['species']
-            if sp not in merged or r['confidence'] > merged[sp]['confidence']:
-                merged[sp] = r
+            frame_counts[sp] = frame_counts.get(sp, 0) + 1
+            if sp not in best_per_species or r['confidence'] > best_per_species[sp]['confidence']:
+                best_per_species[sp] = r
+        for sp, cnt in frame_counts.items():
+            if cnt > max_counts.get(sp, 0):
+                max_counts[sp] = cnt
         if os.path.exists(frame_path):
             os.remove(frame_path)
 
-    return list(merged.values())
+    out = []
+    for sp, cnt in max_counts.items():
+        # Independent dict copies (not aliased references) — to_common's in-place
+        # mutation at lambda_handler is idempotent today, but copies stop a
+        # future per-entry mutation from silently corrupting all aliased entries.
+        out.extend([dict(best_per_species[sp]) for _ in range(cnt)])
+    return out
 
 
 def publish_notifications(species_list, key):
