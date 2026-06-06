@@ -63,7 +63,7 @@ function Home() {
     setSearchQuery(val)
   }
 
-  // Reset back to the landing view (Recent observations). Used by the EcoLens
+  // Reset back to the landing view (the archive). Used by the EcoLens
   // logo and the search-box clear (×) button so there's always a one-click way
   // out of any search — including image search, where the box is already empty
   // and clearing text alone wouldn't trigger a reload.
@@ -142,7 +142,10 @@ function Home() {
 
   const getSectionTitle = () => {
     if (imageSearch) return 'Similar observations'
-    if (!activeQuery) return 'Recent observations'
+    // Landing view: the full browsable collection. Not "Recent" — there's no
+    // timestamp to sort by, and the browse bar makes this an archive view, not
+    // a latest-first feed. "archive" matches the upload band + empty-state copy.
+    if (!activeQuery) return 'The archive'
     if (activeQuery.startsWith('{')) return 'Tag search results'
     return `Results for "${activeQuery}"`
   }
