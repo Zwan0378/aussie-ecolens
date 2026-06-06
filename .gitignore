@@ -4,3 +4,19 @@
 # Course reference docs (spec + rubric) — kept local only; teammates have their own copies
 FIT5225_2026_S1_A2.md
 FIT5225_2026_S1_A2_Marking_Rubric.md
+
+# Internal assistant working notes — do NOT push to the shared (graded) repo
+CLAUDE.md
+
+# Python bytecode caches
+__pycache__/
+*.pyc
+
+# Local feature-verification screenshots — kept local (handy as report evidence)
+*-verified.png
+
+# Ad-hoc local test inputs (the tracked sample video under test_images/videos/ stays)
+test_images/*.JPG
+test_images/*.jpg
+test_images/*.jpeg
+test_images/*.png

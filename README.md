@@ -52,7 +52,7 @@ FIT5225_A2/
 +-------------------------------+                     +-----------------------------+
 ```
 
-For backend deployment see `backend/AWS/README.md`. For the frontend and the full GCP API contract see `frontend/README.md`.
+For backend deployment see `backend/AWS/Backend-README.md`. For the frontend and the full GCP API contract see `frontend/Frontend-README.md`.
 
 ## Progress
 
@@ -68,7 +68,7 @@ Legend: **DONE** = implemented and verified · **TODO** = not yet started · **P
 | Hosted UI login page + branding | DONE |
 | Login / logout / protected routes | DONE |
 | JWT handling (frontend attaches token to API calls) | DONE |
-| Cross-cloud JWT verification (GCP verifies via Cognito JWKS) | TODO (GCP) |
+| Cross-cloud JWT verification (GCP verifies via Cognito JWKS) | DONE |
 
 ### Section 4 — Core Functionality (50%)
 
@@ -91,18 +91,18 @@ Legend: **DONE** = implemented and verified · **TODO** = not yet started · **P
 | MD5 deduplication (verified) | DONE |
 | Video frame extraction (code complete, untested for lack of sample) | DONE |
 | Folder-event + matplotlib fixes | DONE |
-| Write detection results to Firestore | TODO (GCP) |
+| Write detection results to Firestore (cross-cloud, verified) | DONE |
 
-**4.3 Query APIs (six)** — frontend entry points and API contract ready; GCP Cloud Functions pending.
+**4.3 Query APIs (six)** — implemented as GCP Cloud Functions, wired to the frontend and verified end-to-end.
 
 | Item | Status |
 | --- | --- |
-| Query by tags + minimum counts | TODO (GCP) |
-| Query by species | TODO (GCP) |
-| Query by thumbnail URL (return full-size) | TODO (GCP) |
-| Query by image (find files with same species) | TODO (GCP) |
-| Add / remove tags (bulk) | TODO (GCP) |
-| Delete files | TODO (GCP) |
+| Query by tags + minimum counts (logical AND) | DONE |
+| Query by species | DONE |
+| Query by thumbnail URL (return full-size) | DONE |
+| Query by image (find files with same species; query file not persisted) | DONE |
+| Add / remove tags (bulk, operation 1=add / 0=remove) | DONE |
+| Delete files (removes S3 objects + thumbnails AND DB entries) | DONE |
 
 **4.4 Tag-based notifications**
 
@@ -149,7 +149,7 @@ Legend: **DONE** = implemented and verified · **TODO** = not yet started · **P
 | Cloud | Responsibilities | Status |
 | --- | --- | --- |
 | AWS | Cognito auth, S3 storage, Lambda A (upload URL), Lambda B (ML pipeline), Lambda C (subscriptions), SNS notifications, full React UI, architecture diagram, documentation | DONE |
-| GCP | Firestore database, 6 query Cloud Functions, JWT verification (JWKS), API routing | TODO |
+| GCP | Firestore database, 6 query Cloud Functions, JWT verification (JWKS), API routing | DONE |
 
 Two cross-cloud links demonstrate the multi-cloud design: the frontend passes the Cognito JWT to GCP endpoints for verification, and Lambda B (AWS) writes detection results into Firestore (GCP).
 
@@ -168,7 +168,7 @@ Two cross-cloud links demonstrate the multi-cloud design: the frontend passes th
 
 ## Getting Started
 
-- Frontend: see `frontend/README.md`
-- AWS backend deployment: see `backend/AWS/README.md`
+- Frontend: see `frontend/Frontend-README.md`
+- AWS backend deployment: see `backend/AWS/Backend-README.md`
 
 Each team member redeploys the cloud resources in their own AWS Academy account; resource URLs are configured per-member via the frontend `.env.local`.
