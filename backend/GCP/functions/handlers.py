@@ -68,18 +68,27 @@ def _delete_s3_objects(urls, md5s=None, user_auth=None):
     what lets a re-upload of a previously-deleted file be processed again instead
     of silently skipped as a duplicate. Auth: forwards the end-user's Cognito JWT
     so the AWS API Gateway authorizer validates it before the ops Lambda runs."""
-    if (not urls and not md5s) or not AWS_OPS_API_URL:
+    if not urls and not md5s:
+        return
+    if not AWS_OPS_API_URL:
+        print("S3 delete skipped: AWS_OPS_API_URL not set")
         return
     try:
         headers = {"Content-Type": "application/json"}
         if user_auth:
             headers["Authorization"] = user_auth
-        requests.post(
+        resp = requests.post(
             AWS_OPS_API_URL,
             json={"action": "delete", "urls": urls or [], "md5s": md5s or []},
             headers=headers,
             timeout=30,
         )
+        # Best-effort: a failed S3 delete must not fail the Firestore delete, but a
+        # silent non-2xx must still be visible in the logs (it isn't right now).
+        if resp.ok:
+            print(f"S3 delete ok: resp={resp.text[:300]}")
+        else:
+            print(f"S3 delete failed: /ops {resp.status_code} {resp.text[:300]}")
     except Exception as e:
         print(f"S3 delete call failed: {e}")
 
@@ -90,18 +99,29 @@ def _notify_species(species, ref=None, user_auth=None):
     triggers alerts too (spec 4.4: notify when watched species are "added or
     updated"). Auth: forwards the end-user's Cognito JWT (same as _delete_s3_objects).
     Per-species SNS FilterPolicy decides who actually gets emailed."""
-    if not species or not AWS_OPS_API_URL:
+    if not species:
+        return
+    if not AWS_OPS_API_URL:
+        print("SNS notify skipped: AWS_OPS_API_URL not set")
         return
     try:
         headers = {"Content-Type": "application/json"}
         if user_auth:
             headers["Authorization"] = user_auth
-        requests.post(
+        resp = requests.post(
             AWS_OPS_API_URL,
             json={"action": "notify", "species": species, "ref": ref},
             headers=headers,
             timeout=30,
         )
+        # Best-effort: a failed notification must NOT fail the tag edit (the tags
+        # were already written). But a silent non-2xx — e.g. the forwarded JWT
+        # being rejected at the gateway — is exactly what made this impossible to
+        # diagnose, so always log the outcome.
+        if resp.ok:
+            print(f"SNS notify ok: species={species} resp={resp.text[:300]}")
+        else:
+            print(f"SNS notify failed: /ops {resp.status_code} {resp.text[:300]}")
     except Exception as e:
         print(f"SNS notify call failed: {e}")
 

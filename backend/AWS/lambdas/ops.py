@@ -80,6 +80,7 @@ def handle_notify(data):
             published.append(sp)
         except Exception as e:
             print(f'Failed to publish notification for {sp}: {e}')
+    print(f'notify: requested={species} published={published}')
     return _resp(200, {'notified': published, 'count': len(published)})
 
 
@@ -97,6 +98,7 @@ def lambda_handler(event, context):
         data = {}
 
     action = data.get('action')
+    print(f'ops: action={action}')
     if action == 'delete':
         return handle_delete(data)
     if action == 'notify':
