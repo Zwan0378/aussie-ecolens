@@ -1,7 +1,11 @@
 import { WebStorageStateStore } from "oidc-client-ts";
 
+// Cognito OIDC issuer + Hosted-UI domain, both config-driven via env.
+const cognitoAuthority = import.meta.env.VITE_COGNITO_AUTHORITY;
+export const cognitoDomain = import.meta.env.VITE_COGNITO_DOMAIN;
+
 export const cognitoConfig = {
-  authority: import.meta.env.VITE_COGNITO_AUTHORITY,
+  authority: cognitoAuthority,
   client_id: import.meta.env.VITE_COGNITO_CLIENT_ID,
   // Derive from the current origin instead of hardcoding a port/host, so the
   // app works whatever origin it's served from (dev :5173, or a hosted HTTPS
@@ -10,6 +14,24 @@ export const cognitoConfig = {
   redirect_uri: `${window.location.origin}/callback`,
   response_type: "code",
   scope: "email openid phone",
+  // spec §3: an unauthenticated user is redirected to the SIGN-UP page to register
+  // a new account. We override the OIDC metadata so signinRedirect() targets the
+  // Cognito Hosted-UI /signup endpoint instead of the default /oauth2/authorize
+  // (sign-in) view. /signup accepts the SAME OAuth params, so the auth-code + PKCE
+  // flow is unchanged; returning users use the "Sign in" link Cognito renders on
+  // that page. Full metadata (values verbatim from the pool's
+  // .well-known/openid-configuration) makes this override deterministic + skips
+  // discovery. NOTE: silent renew also uses authorization_endpoint; /signup with
+  // prompt=none returns a code for an already-valid session, so renewal is unaffected.
+  metadata: {
+    issuer: cognitoAuthority,
+    authorization_endpoint: `${cognitoDomain}/signup`,
+    token_endpoint: `${cognitoDomain}/oauth2/token`,
+    userinfo_endpoint: `${cognitoDomain}/oauth2/userInfo`,
+    end_session_endpoint: `${cognitoDomain}/logout`,
+    jwks_uri: `${cognitoAuthority}/.well-known/jwks.json`,
+    revocation_endpoint: `${cognitoDomain}/oauth2/revoke`,
+  },
   post_logout_redirect_uri: window.location.origin,
   automaticSilentRenew: true,
   // stateStore = the short-lived signin "state" (the thing behind "No matching state
@@ -28,8 +50,6 @@ export const cognitoConfig = {
     window.history.replaceState({}, document.title, window.location.pathname);
   },
 };
-
-export const cognitoDomain = import.meta.env.VITE_COGNITO_DOMAIN;
 
 export const API_BASE = {
   AWS: import.meta.env.VITE_AWS_API_BASE,
