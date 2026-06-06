@@ -39,8 +39,6 @@ backend/AWS/
     lambda_function.py     Lambda B source (container)
     Dockerfile             Lambda B container build
     .dockerignore
-    requirements.txt       minimal deps (reference)
-    requirements-full.txt  full pinned deps (reference)
     batch.py               original ML pipeline (reference)
     config.yaml
     labels.txt
