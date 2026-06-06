@@ -82,6 +82,16 @@ def query_media_by_tags(tags_query):
 
     # Accept common OR scientific keys: normalize to the stored scientific keys.
     tags_query = scientific_tags(tags_query)
+
+    # Coerce minimum counts to ints up-front: a numeric string ("3") is accepted,
+    # but a non-numeric value (None, "abc", a nested object) raises -> the handler
+    # turns it into a clean 400 instead of a 500 mid-comparison. Counts are
+    # positive integers per the spec ({"wombat": 2}).
+    try:
+        tags_query = {k: int(v) for k, v in tags_query.items()}
+    except (TypeError, ValueError):
+        raise ValueError('Tag counts must be integers, e.g. {"wombat": 2}')
+
     results = []
 
     for doc in docs:

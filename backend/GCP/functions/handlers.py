@@ -165,12 +165,19 @@ def query_tags(request):
         return auth_error
 
     tags_query = request.get_json(silent=True)
-    if not tags_query:
-        response = jsonify({"error": "Missing tag query"})
+    if not tags_query or not isinstance(tags_query, dict):
+        response = jsonify({"error": "Missing or invalid tag query"})
         response.status_code = 400
         return add_cors_headers(response)
 
-    response = jsonify(query_media_by_tags(tags_query))
+    try:
+        results = query_media_by_tags(tags_query)
+    except ValueError as e:
+        response = jsonify({"error": str(e)})
+        response.status_code = 400
+        return add_cors_headers(response)
+
+    response = jsonify(results)
     return add_cors_headers(response)
 
 
