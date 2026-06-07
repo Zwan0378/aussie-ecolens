@@ -143,6 +143,18 @@
   font-weight: 500;
 }
 
+/* TagNameField: editable input + portaled two-line suggestion menu (Edit-tags
+   rows). The menu is portaled to <body>, so it needs to sit above the edit
+   modal overlay (z-index 1000). */
+.tnf {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tnf-menu {
+  z-index: 1300;
+}
+
 .sps-empty {
   padding: 12px 10px;
   font-size: 13px;
