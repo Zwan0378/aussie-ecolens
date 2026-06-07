@@ -19,7 +19,7 @@ RED = "#E24B4A"
 OUT = "C:/Users/xijia/Desktop/FIT5225_A2/document/ecolens_architecture_diagrams"
 
 graph_attr = {"fontsize": "22", "labelloc": "t", "nodesep": "0.6",
-              "ranksep": "1.3", "pad": "0.6", "bgcolor": "white", "splines": "spline",
+              "ranksep": "1.3", "pad": "1.0", "bgcolor": "white", "splines": "spline",
               "dpi": "300"}
 edge_attr = {"fontsize": "12"}
 node_attr = {"fontsize": "12"}
@@ -27,8 +27,8 @@ node_attr = {"fontsize": "12"}
 LEGEND = (
     '<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="3" CELLPADDING="3" BGCOLOR="white">'
     '<TR><TD COLSPAN="2"><B>Legend</B></TD></TR>'
-    '<TR><TD COLSPAN="2" ALIGN="LEFT">arrow = initiating side &#8594; target '
-    '(request / event / write / notify); responses not drawn</TD></TR>'
+    '<TR><TD COLSPAN="2" ALIGN="LEFT">arrow = initiating side &#8594; target (request /'
+    '<BR ALIGN="LEFT"/>event / write / notify); responses not drawn</TD></TR>'
     '<TR><TD BGCOLOR="' + RED + '" WIDTH="22"> </TD>'
     '<TD ALIGN="LEFT">red = cross-cloud call (AWS &#8596; GCP)</TD></TR>'
     '<TR><TD COLSPAN="2" ALIGN="LEFT">dashed = JWT verification or read-only access</TD></TR>'
