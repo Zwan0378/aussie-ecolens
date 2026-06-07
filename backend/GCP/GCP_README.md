@@ -1,405 +1,123 @@
-# GCP Backend - Aussie EcoLens
+# Aussie EcoLens — GCP Backend
 
-## Overview
+The GCP half of the Aussie EcoLens multi-cloud platform: the metadata database (Firestore) and
+the Cloud Function that serves all query, tag-edit and delete APIs and verifies the Cognito
+JWT. The AWS half (auth, storage, ML pipeline, notifications) is in
+[../AWS/Backend-README.md](../AWS/Backend-README.md).
 
-This directory contains the Google Cloud Platform (GCP) backend implementation for the Aussie EcoLens multi-cloud project.
+A single HTTP-triggered Cloud Function (`gcp-api`, region `australia-southeast1`, entry point
+`gcp_api`) routes all `/gcp/...` paths. It is deployed `--allow-unauthenticated` at the GCP
+layer because authentication is enforced **in code**: user requests must carry a valid Cognito
+JWT, and the internal cross-cloud calls must carry the shared service key.
 
-The GCP backend is responsible for:
+## Directory layout
 
-* Storing media metadata in Firestore
-* Providing media query APIs
-* Managing tag updates and deletions
-* Verifying AWS Cognito JWT tokens
-* Receiving ML detection results from AWS Lambda B
-* Supporting future image-based search integration
-
-The architecture follows a multi-cloud design where:
-
-* AWS handles authentication, file upload, and machine learning inference
-* GCP handles metadata storage and query services
-
----
-
-# Folder Structure
-
-```text
+```
 functions/
-├── main.py
-├── handlers.py
-├── firestore_service.py
-├── auth.py
-├── utils.py
-├── requirements.txt
-├── test_firestore.py
+  main.py               Cloud Function entry point + router (gcp_api)
+  handlers.py           query / tag-edit / delete / ingest / by-image handlers
+  firestore_service.py  Firestore read / write / query helpers
+  auth.py               Cognito JWT verification (multi-pool JWKS)
+  utils.py              CORS, URL helpers, species → tag conversion
+  species_names.json    scientific → common name mapping
+  requirements.txt
 ```
 
-### main.py
+## Firestore schema
 
-Cloud Function entry point and API router.
-
-### handlers.py
-
-Contains all API endpoint handlers.
-
-### firestore_service.py
-
-Firestore read/write/query helper functions.
-
-### auth.py
-
-AWS Cognito JWT validation using JWKS.
-
-### utils.py
-
-Common utility functions:
-
-* CORS handling
-* S3 URL generation
-* Species-to-tag conversion
-
-### requirements.txt
-
-Python dependencies for deployment.
-
-### test_firestore.py
-
-Simple Firestore connectivity test script.
-
----
-
-# Firestore Schema
-
-Collection:
-
-```text
-media
-```
-
-Document example:
+Collection `media`, one document per stored file:
 
 ```json
 {
   "type": "image",
-  "url": "https://bucket.s3.amazonaws.com/file.jpg",
-  "thumbnail": "https://bucket.s3.amazonaws.com/thumb.jpg",
+  "url": "https://<bucket>.s3.amazonaws.com/uploads/file.jpg",
+  "thumbnail": "https://<bucket>.s3.amazonaws.com/thumbnails/file.jpg",
   "md5": "abc123",
-  "tags": {
-    "Sus_scrofa": 2,
-    "Felis_catus": 1
-  }
+  "tags": { "Sus_scrofa": 2, "Felis_catus": 1 }
 }
 ```
 
-Field descriptions:
+| Field | Description |
+| --- | --- |
+| `type` | `image` or `video` |
+| `url` | full-size media URL |
+| `thumbnail` | thumbnail URL |
+| `md5` | deduplication hash |
+| `tags` | species → occurrence count |
 
-| Field     | Description               |
-| --------- | ------------------------- |
-| type      | image or video            |
-| url       | Original media URL        |
-| thumbnail | Thumbnail URL             |
-| md5       | Deduplication hash        |
-| tags      | Species occurrence counts |
+The S3 buckets are private, so these URLs are canonical identifiers rather than directly
+openable links — the SPA views media through the AWS `media-url` presign endpoint.
 
----
+## Authentication
 
-# Authentication
+- **User APIs** (recent, query, tag update, delete, by-image) require a Cognito id token:
+  `Authorization: Bearer <id_token>`. `auth.py` checks the signature, issuer, audience and
+  expiry against the Cognito JWKS, and supports **multiple pools** (via `COGNITO_POOLS`) so
+  different members' pools are all accepted without code changes. An invalid token returns 401
+  and the SPA redirects to login.
+- **Internal calls** — the `/gcp/internal/media` ingest from Lambda B, and the calls GCP makes
+  back to AWS — are authenticated with the shared `INTERNAL_API_KEY`, not a user JWT.
 
-The GCP backend validates AWS Cognito JWT tokens.
+## API endpoints
 
-Authentication flow:
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/gcp/media/recent` | GET | recent media (home feed) |
+| `/gcp/query/species?name=<sp>` | GET | files containing at least one of a species |
+| `/gcp/query/tags` | POST | files matching all species at minimum counts (logical AND) |
+| `/gcp/query/thumbnail` | POST | map a thumbnail URL to its full-size URL |
+| `/gcp/query/by-image` | POST | detect species in an uploaded sample and return matches |
+| `/gcp/tags/update` | POST | bulk add / remove / set tags on a list of URLs |
+| `/gcp/files/delete` | POST | delete files (Firestore records + S3 objects via AWS `/ops`) |
+| `/gcp/media/claim` | POST | record the uploader as a file's owner (by md5) |
+| `/gcp/tags/share` | POST | owner grants / revokes another user's tag-edit access |
+| `/gcp/internal/media` | POST | ingest ML results from Lambda B (internal key) |
 
-```text
-User
-  ↓
-AWS Cognito
-  ↓
-JWT Token
-  ↓
-Frontend
-  ↓
-GCP API
-  ↓
-JWKS Verification
-```
+Species are scientific names (e.g. `Sus_scrofa`) throughout, matching the ML model output. The
+exact request/response shapes the frontend expects are documented in
+[../../frontend/Frontend-README.md](../../frontend/Frontend-README.md).
 
-Protected APIs require:
+Two endpoints worth calling out:
 
-```http
-Authorization: Bearer <id_token>
-```
+- **`/gcp/files/delete`** removes the Firestore records **and** calls the AWS `/ops` endpoint
+  (forwarding the user's JWT plus the shared key) to delete the full image, thumbnail and dedup
+  marker from S3 — so a delete clears both the database and storage.
+- **`/gcp/query/by-image`** forwards the sample image to the AWS inference Function URL, gets
+  back the detected species, and queries Firestore for matches. The sample is downscaled to
+  `QUERY_MAX_DIM` before sending and is never stored.
 
-Validation uses:
+**Ownership.** The uploader is recorded as a file's owner (`claim`); an owner can share
+tag-edit access with other users by email (`share`) and is the only one who can delete the file.
 
-* Cognito User Pool JWKS
-* Issuer validation
-* Audience validation
-* Signature validation
+## Configuration
 
-All public and internal GCP endpoints currently require
-a valid Cognito JWT token.
+| Variable | Purpose |
+| --- | --- |
+| `COGNITO_REGION` | Cognito region (default `us-east-1`) |
+| `COGNITO_POOLS` | Cognito pools accepted during JWT verification (multi-pool) |
+| `INTERNAL_API_KEY` | shared GCP↔AWS secret for ingest, delete and inference calls |
+| `AWS_INFERENCE_API_URL` | Lambda B Function URL used by query-by-image |
+| `AWS_OPS_API_URL` | AWS `/ops` endpoint used by delete (and notify) |
+| `QUERY_MAX_DIM` | max dimension the query image is downscaled to (default 1600) |
 
----
-
-# API Endpoints
-
-## GET /gcp/media/recent
-
-Returns all media records stored in Firestore.
-
----
-
-## GET /gcp/query/species
-
-Query media by species.
-
-Example:
-
-```http
-GET /gcp/query/species?name=Sus_scrofa
-```
-
----
-
-## POST /gcp/query/tags
-
-Query media using multiple species and minimum counts.
-
-Example:
-
-```json
-{
-  "Sus_scrofa": 2,
-  "Felis_catus": 1
-}
-```
-
----
-
-## POST /gcp/query/thumbnail
-
-Retrieve original media URL from a thumbnail URL.
-
-Example:
-
-```json
-{
-  "url": "thumbnail_url"
-}
-```
-
-Response:
-
-```json
-{
-  "url": "full_media_url"
-}
-```
-
----
-
-## POST /gcp/tags/update
-
-Update tags for selected media items.
-
-Example:
-
-```json
-{
-  "urls": ["media_url"],
-  "tags": {
-    "Sus_scrofa": 3
-  },
-  "operation": "set"
-}
-```
-
-Supported operations:
-
-```text
-set
-add
-remove
-```
-
----
-
-## POST /gcp/files/delete
-
-Delete Firestore records associated with specified media URLs.
-
-Example:
-
-```json
-{
-  "urls": ["media_url"]
-}
-```
-
----
-
-## POST /gcp/internal/media
-
-Internal endpoint used by AWS Lambda B.
-
-Receives ML detection results and stores them in Firestore.
-
-Example:
-
-```json
-{
-  "bucket": "upload-bucket",
-  "key": "uploads/image.jpg",
-  "thumbnail_bucket": "thumb-bucket",
-  "thumbnail": "thumbs/image.jpg",
-  "md5": "abc123",
-  "type": "image",
-  "species": [
-    {
-      "species": "Sus_scrofa",
-      "confidence": 0.91
-    }
-  ]
-}
-```
-
-This endpoint automatically:
-
-* Builds public S3 URLs
-* Converts species list into tags
-* Performs MD5-based deduplication
-* Inserts or updates Firestore documents
-
----
-
-## POST /gcp/query/by-image
-
-Image-based search integration endpoint.
-
-Current implementation:
-
-1. Receives a temporary query image
-2. Forwards the image to an AWS inference service
-3. Receives species tags
-4. Queries Firestore using the returned tags
-5. Returns matching media records
-
-Note:
-
-This endpoint currently returns HTTP 501 until
-AWS_INFERENCE_API_URL is configured.
-
----
-
-# Deployment
-
-Deploy the Cloud Function:
+## Deployment
 
 ```bash
+cd backend/GCP/functions
 gcloud functions deploy gcp-api \
-  --gen2 \
-  --runtime=python312 \
-  --region=australia-southeast1 \
-  --source=. \
-  --entry-point=gcp_api \
-  --trigger-http \
-  --allow-unauthenticated
+  --gen2 --runtime=python312 --region=australia-southeast1 \
+  --source=. --entry-point=gcp_api \
+  --trigger-http --allow-unauthenticated
 ```
 
-Requirements:
+Set the environment variables above (`--set-env-vars`) for your deployment. Requires a Google
+Cloud project with Firestore enabled.
 
-* Google Cloud Project
-* Firestore database
-* Python 3.12 runtime
+## Cross-cloud integration
 
----
-
-# Cross-Cloud Integration
-
-## Cognito → GCP
-
-```text
-AWS Cognito
-  ↓
-JWT
-  ↓
-GCP APIs
-```
-
-All public and internal APIs require valid Cognito authentication.
-
----
-
-## Lambda B → Firestore
-
-```text
-AWS Lambda B
-  ↓
-POST /gcp/internal/media
-  ↓
-Firestore
-```
-
-Lambda B is expected to send ML detection results to the GCP backend after processing uploaded files.
-
----
-
-## Query By Image
-
-```text
-Frontend
-  ↓
-GCP /query/by-image
-  ↓
-AWS Inference Endpoint
-  ↓
-Firestore Query
-```
-
----
-
-# Known Limitations
-
-## delete_files
-
-Currently removes Firestore records only.
-
-Actual S3 object deletion should be performed by AWS-side services.
-
----
-
-## query_by_image
-
-Requires an AWS inference endpoint.
-
-Environment variable:
-
-```text
-AWS_INFERENCE_API_URL
-```
-
-must be configured before full image-based search functionality becomes available.
-
----
-
-# Status
-
-Completed:
-
-* Firestore schema
-* JWT verification
-* API routing
-* Recent media API
-* Species query API
-* Tag query API
-* Thumbnail lookup API
-* Tag update API
-* Delete API
-* Firestore ingest API
-* Query-by-image API skeleton
-* Modular code structure
-
-Pending external integration:
-
-* AWS Lambda B integration
-* AWS inference endpoint integration
-* End-to-end multi-cloud deployment validation
+- **Lambda B → `/gcp/internal/media`** — after processing an upload, AWS posts the detection
+  result (type, tags, URLs, md5) here with the shared key; the handler dedups by md5 and
+  upserts the Firestore document.
+- **SPA → GCP** — every user request carries the Cognito JWT, verified via JWKS.
+- **GCP → AWS** — delete calls AWS `/ops`, and query-by-image calls the AWS inference URL; both
+  use the shared key (delete also forwards the user's JWT through API Gateway).

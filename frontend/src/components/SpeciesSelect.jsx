@@ -16,7 +16,12 @@ import '../styles/species-select.css'
 //   multiple    boolean
 //   allowCustom boolean          // offer the typed text as a custom tag
 //   placeholder, exclude (string[] of common names to hide)
-function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Search species…', exclude = [], hideChips = false, allowCustom = false }) {
+//   extraOptions string[]      // extra selectable tags to offer alongside the 46
+//                              // model species (e.g. custom tags already used in
+//                              // the archive). Rendered name-only (no scientific
+//                              // name). Used by Subscriptions so users can follow
+//                              // real custom tags without free-typing arbitrary text.
+function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Search species…', exclude = [], hideChips = false, allowCustom = false, extraOptions = [] }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -34,33 +39,50 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
+  // Base vocabulary: the 46 model species, plus any caller-supplied existing tags
+  // that aren't already a known species. Extras carry no scientific name, so they
+  // render name-only and are deduped (case-insensitive) against species + each other.
+  const allOptions = useMemo(() => {
+    if (!extraOptions || extraOptions.length === 0) return SPECIES_OPTIONS
+    const known = new Set(SPECIES_OPTIONS.map((o) => o.common.toLowerCase()))
+    const seen = new Set()
+    const extras = []
+    for (const t of extraOptions) {
+      const l = (t || '').trim().toLowerCase()
+      if (!l || known.has(l) || seen.has(l)) continue
+      seen.add(l)
+      extras.push({ common: t })
+    }
+    return [...SPECIES_OPTIONS, ...extras]
+  }, [extraOptions])
+
   const options = useMemo(() => {
     const q = query.trim().toLowerCase()
     const hidden = new Set([...(multiple ? selected : []), ...exclude])
-    const matches = SPECIES_OPTIONS.filter((o) => {
+    const matches = allOptions.filter((o) => {
       if (hidden.has(o.common)) return false
       if (!q) return true
       return (
         o.common.toLowerCase().includes(q) ||
-        o.scientificDisplay.toLowerCase().includes(q)
+        (o.scientificDisplay && o.scientificDisplay.toLowerCase().includes(q))
       )
     })
     // With allowCustom, offer the typed text as a free-form tag — unless it's
-    // blank, already a known species, or already chosen/excluded.
+    // blank, already a known species/tag, or already chosen/excluded.
     if (allowCustom) {
       const trimmed = query.trim()
       const lower = trimmed.toLowerCase()
       const taken = new Set([
         ...selected.map((s) => s.toLowerCase()),
         ...exclude.map((e) => e.toLowerCase()),
-        ...SPECIES_OPTIONS.map((o) => o.common.toLowerCase()),
+        ...allOptions.map((o) => o.common.toLowerCase()),
       ])
       if (trimmed && !taken.has(lower)) {
         return [...matches, { common: trimmed, custom: true }]
       }
     }
     return matches
-  }, [query, selected, exclude, multiple, allowCustom])
+  }, [query, selected, exclude, multiple, allowCustom, allOptions])
 
   const choose = (opt) => {
     if (multiple) {
@@ -160,11 +182,13 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
               >
                 {o.custom ? (
                   <span className="sps-option-common">+ Use “{o.common}” as a custom tag</span>
-                ) : (
+                ) : o.scientificDisplay ? (
                   <>
                     <span className="nm-sci">{o.scientificDisplay}</span>
                     <span className="nm-common">{o.common}</span>
                   </>
+                ) : (
+                  <span className="nm-common">{o.common}</span>
                 )}
               </div>
             ))

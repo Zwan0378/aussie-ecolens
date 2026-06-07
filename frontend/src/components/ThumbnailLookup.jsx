@@ -76,7 +76,11 @@ function ThumbnailLookup({ onClose }) {
         {items.length > 0 && (
           <select
             className="edit-input tl-pick"
-            value=""
+            // Controlled: reflect the picked thumbnail so the dropdown shows the
+            // chosen option instead of snapping back to the placeholder. Falls
+            // back to "" (placeholder) when the URL was typed in by hand and
+            // doesn't match any archived thumbnail.
+            value={items.some((m) => m.thumbnail === url) ? url : ''}
             onChange={(e) => e.target.value && reset(e.target.value)}
             aria-label="Pick a thumbnail from the archive"
           >
