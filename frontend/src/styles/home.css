@@ -541,6 +541,10 @@
   border: 1px solid var(--line);
   transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.4s var(--ease);
   cursor: pointer;
+  /* Column layout so the action footer can be pinned to the very bottom of the
+     card — all footers then line up across a grid row, whatever the tag count. */
+  display: flex;
+  flex-direction: column;
 }
 
 .card:hover {
@@ -595,8 +599,10 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  flex: 1;
   min-width: 0;
+  /* Minimum breathing room above the footer divider (the footer's margin-top:
+     auto adds more when the card is stretched taller in a grid row). */
+  margin-bottom: 12px;
 }
 
 .card-tag {
@@ -621,16 +627,23 @@
 .card-body {
   padding: 12px 14px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  /* Stacked: tags take the full width on top, the action bar sits below them. */
+  flex-direction: column;
+  flex: 1;
   border-top: 1px solid var(--line);
 }
 
 .card-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  /* Push the bar to the bottom of the card and separate it from the tags with a
+     hairline, so it reads as a footer and lines up across the grid row. */
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  /* Icons sit on the right; the owner badge (margin-right: auto) holds the left. */
+  justify-content: flex-end;
 }
 
 .card-action {
@@ -654,7 +667,7 @@
    email (truncated so a long address never squeezes the tags/buttons). */
 .card-owner {
   align-self: center;
-  margin-right: 2px;
+  margin-right: auto;
   max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -999,8 +1012,8 @@
   flex-direction: column;
   gap: 10px;
   margin-bottom: 14px;
-  max-height: 280px;
-  overflow-y: auto;
+  /* No overflow clip: each row hosts a SpeciesSelect whose dropdown must extend
+     past the list (it overlays the controls below, like any picker). */
 }
 
 .edit-tag-row {
