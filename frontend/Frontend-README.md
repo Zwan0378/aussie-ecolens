@@ -1,234 +1,159 @@
 # Aussie EcoLens — Frontend
 
-Multi-cloud serverless wildlife media platform. FIT5225 2026 S1, Assignment 2. This is the React single-page application that serves as the user interface for the whole system. It talks to two clouds: AWS (authentication, upload, ML processing, notifications) and GCP (database and all query APIs). This document describes the current architecture, what is already built, and exactly what each teammate needs to deliver next.
+The React single-page application — the user interface for the whole Aussie EcoLens platform.
+It is a pure client that talks to two clouds over HTTPS: **AWS** (authentication, upload,
+media presign, subscriptions) and **GCP** (the metadata database and all query APIs). No
+backend code lives here. For the overall system see the [root README](../README.md).
 
-## Tech Stack
+## Tech stack
 
 | Concern | Choice |
 | --- | --- |
-| Framework | React 19 + Vite 8 |
-| Routing | react-router-dom 7 |
-| Auth | AWS Cognito via react-oidc-context (OIDC / Authorization Code flow) |
-| Styling | Plain CSS (src/styles/home.css, src/index.css) |
+| Framework | React 19 + Vite |
+| Routing | react-router-dom |
+| Auth | AWS Cognito via react-oidc-context (OIDC / authorization-code flow) |
+| Styling | plain CSS (`src/styles/`, `src/index.css`) |
 | State | React hooks (no Redux) |
 
-No backend code lives here — the frontend is a pure client that calls cloud APIs over HTTPS.
-
-## Getting Started
+## Getting started
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local   # then fill in your own values
+cp .env.example .env.local   # then fill in your cloud resource values
 npm run dev                  # http://localhost:5173
 ```
 
-.env.local is git-ignored — each member fills in their own cloud resource URLs. .env.example is the committed template. Never commit real credentials or URLs.
+`.env.local` is git-ignored — each member fills in their own cloud resource URLs;
+`.env.example` is the committed template. Never commit real credentials or URLs.
 
 ### Environment variables
 
-| Variable | Owner | Purpose |
+| Variable | Purpose |
+| --- | --- |
+| `VITE_COGNITO_AUTHORITY` | Cognito issuer URL |
+| `VITE_COGNITO_CLIENT_ID` | Cognito app client id |
+| `VITE_COGNITO_DOMAIN` | Cognito Hosted-UI domain |
+| `VITE_AWS_API_BASE` | API Gateway `/upload-url` route (presigned upload) |
+| `VITE_AWS_SUBS_API_BASE` | API Gateway `/subscriptions` route |
+| `VITE_AWS_MEDIA_API_BASE` | API Gateway `/media-url` route (presigned view) |
+| `VITE_GCP_API_BASE` | GCP Cloud Function base URL |
+
+## How the frontend fits
+
+The user signs in through Cognito; every API request then carries
+`Authorization: Bearer <id_token>`. Requests are routed to whichever cloud owns the feature:
+
+- **AWS** calls (upload URL, media presign, subscriptions) go straight to the full API Gateway
+  route URL configured in the matching `VITE_AWS_*` variable.
+- **GCP** calls (queries, tag edits, delete) go to `VITE_GCP_API_BASE` + a `/gcp/...` path; GCP
+  verifies the JWT before serving.
+
+Stored media URLs point at private S3 buckets, so they are not directly openable — the UI
+fetches a short-lived viewable link through the AWS presign route (`getViewUrl`). The full
+multi-cloud architecture diagram is in the [root README](../README.md).
+
+## API calls (`src/api/client.js`)
+
+All calls live in one `api` object. Each attaches the Bearer token, sends/expects JSON
+(except image search, which uses `multipart/form-data`), and routes to AWS or GCP.
+
+| `api` method | Cloud / route | Notes |
 | --- | --- | --- |
-| VITE_COGNITO_AUTHORITY | AWS (done) | Cognito issuer URL |
-| VITE_COGNITO_CLIENT_ID | AWS (done) | Cognito app client id |
-| VITE_COGNITO_DOMAIN | AWS (done) | Cognito hosted-UI domain |
-| VITE_AWS_API_BASE | AWS (done) | Lambda A function URL (upload) |
-| VITE_AWS_SUBS_API_BASE | AWS (done) | Lambda C function URL (subscriptions) |
-| VITE_GCP_API_BASE | GCP (TODO) | Base URL of the GCP API gateway / cloud functions |
+| `listRecent` | GCP `GET /gcp/media/recent` | home feed |
+| `searchBySpecies` | GCP `GET /gcp/query/species?name=` | presence (≥1) |
+| `searchByTags` | GCP `POST /gcp/query/tags` | logical AND + minimum counts |
+| `searchByThumbnail` | GCP `POST /gcp/query/thumbnail` | thumbnail URL → full-size URL |
+| `searchByImage` | GCP `POST /gcp/query/by-image` | `multipart/form-data`; query file not stored |
+| `updateTags` | GCP `POST /gcp/tags/update` | bulk add / remove / set |
+| `deleteFiles` | GCP `POST /gcp/files/delete` | removes storage objects + DB records |
+| `claimMedia` | GCP `POST /gcp/media/claim` | record the uploader as a file's owner (by md5) |
+| `shareMedia` | GCP `POST /gcp/tags/share` | owner grants / revokes another user's edit access |
+| `getUploadUrl` | AWS `POST` (upload-url route) | presigned PUT; an md5 lets the backend short-circuit a known duplicate |
+| `getViewUrl` | AWS `POST` (media-url route) | stored (private) URL → short-lived presigned GET |
+| `getSubscriptions` / `updateSubscriptions` / `unsubscribe` | AWS `POST` (subscriptions route) | manage the SNS email subscription |
 
-## Architecture Overview
+A `401` from any call clears the session and redirects to login.
 
-```
-                         +-------------------+
-                         |   React frontend  |   (this repo)
-                         +---------+---------+
-                                   |
-              Cognito JWT (Bearer) | every request carries the id_token
-                                   |
-        +--------------------------+--------------------------+
-        |                                                     |
-        v   AWS (Zifan DONE)                                   v   GCP (TODO)
-+-------------------------------+                     +-----------------------------+
-| Cognito       authentication  |                     | Firestore   metadata DB     |
-| S3 (uploads)  raw media       |                     | CF: query by tags           |
-| S3 (thumbs)   thumbnails+dedup|                     | CF: query by species        |
-| Lambda A      presigned URL   |                     | CF: query by thumbnail url  |
-| Lambda B      ML + thumb +    |   writes results    | CF: query by image (upload) |
-|               dedup + video + |  ---------------->  | CF: add/remove tags         |
-|               SNS publish     |   (cross-cloud)     | CF: delete files            |
-| Lambda C      subscriptions   |                     | CF: media/recent (listing)  |
-| SNS           email alerts    |                     | JWT verification (JWKS)     |
-+-------------------------------+                     +-----------------------------+
-```
+## GCP API contract
 
-Two cross-cloud links prove the multi-cloud design:
-
-1. The frontend passes the Cognito JWT to GCP endpoints, which must verify it.
-2. Lambda B (AWS) writes detection results into Firestore (GCP) after processing.
-
-## Division of Work
-
-| Area | Owner | Status |
-| --- | --- | --- |
-| Cognito auth (sign-up, login, hosted UI, JWT) | AWS | DONE |
-| S3 buckets + CORS | AWS | DONE |
-| Lambda A — presigned upload URL | AWS | DONE |
-| Lambda B — ML detect, thumbnail, dedup, video, SNS publish | AWS | DONE |
-| Lambda C — subscription management | AWS | DONE |
-| SNS topic + tag-based email notifications | AWS | DONE |
-| Entire React UI (upload, search, edit, delete, subscribe, lightbox) | AWS | DONE |
-| Multi-cloud architecture diagram | AWS | DONE |
-| Firestore schema + database | GCP | TODO |
-| 6 query Cloud Functions (see section 6) | GCP | TODO |
-| JWT verification on GCP side | GCP | TODO |
-| API gateway / routing for GCP functions | GCP | TODO |
-| Reports (team + individual), demo | all | TODO |
-
-The AWS side and the full UI are complete. The remaining core functionality is the GCP query layer + database, which is the read side of the system.
-
-## How the Frontend Calls APIs
-
-All calls go through src/api/client.js. It exposes one object, api, that wraps the real cloud APIs. Every call:
-
-- attaches Authorization: Bearer <id_token> (Cognito),
-- sends/expects JSON (except image-search, which uses multipart/form-data),
-- routes to AWS or GCP depending on the endpoint.
-
-```js
-// AWS (already wired)
-getUploadUrl        -> VITE_AWS_API_BASE        (Lambda A)
-getSubscriptions    -> VITE_AWS_SUBS_API_BASE   (Lambda C)
-updateSubscriptions -> VITE_AWS_SUBS_API_BASE   (Lambda C)
-
-// GCP (TODO — these currently point at /gcp/... paths)
-searchByTags        -> POST   /gcp/query/tags
-searchBySpecies     -> GET    /gcp/query/species?name=...
-searchByThumbnail   -> POST   /gcp/query/thumbnail
-searchByImage       -> POST   /gcp/query/by-image   (multipart/form-data)
-updateTags          -> POST   /gcp/tags/update
-deleteFiles         -> POST   /gcp/files/delete
-listRecent          -> GET    /gcp/media/recent
-```
-
-The GCP base URL is prepended from VITE_GCP_API_BASE. Teammates can keep these paths or change them — if you change a path, update client.js to match.
-
-## GCP API Contract (must build)
-
-These are the exact request/response shapes the frontend already expects. Build the Cloud Functions to match these, and the UI will work with zero frontend changes.
-
-Naming convention: species are scientific names (e.g. Sus_scrofa, Felis_catus, Macropus_giganteus). The ML model (Lambda B) only outputs scientific names, so tags, queries, and subscriptions all use scientific names.
-
-### 6.1 Query by tags (logical AND, with minimum counts)
+The exact shapes the frontend sends and expects. Species are scientific names
+(e.g. `Sus_scrofa`, `Felis_catus`) throughout, matching the ML model output.
 
 ```
-POST {GCP}/gcp/query/tags
-Body:     { "Sus_scrofa": 3, "Felis_catus": 1 }
-Returns:  [ MediaItem, ... ]   // files with >=3 Sus_scrofa AND >=1 Felis_catus
+GET  /gcp/media/recent              -> [ MediaItem, ... ]
+
+GET  /gcp/query/species?name=Sus_scrofa
+                                    -> [ MediaItem, ... ]   // contains ≥1 of the species
+
+POST /gcp/query/tags
+  body { "Sus_scrofa": 3, "Felis_catus": 1 }
+                                    -> [ MediaItem, ... ]   // ≥3 Sus_scrofa AND ≥1 Felis_catus
+
+POST /gcp/query/thumbnail
+  body { "url": "<thumbnail url>" } -> { "url": "<full-size url>" }   // or null
+
+POST /gcp/query/by-image           Content-Type: multipart/form-data
+  form image=<file>                -> [ MediaItem, ... ]   // query file MUST NOT be stored
+
+POST /gcp/tags/update
+  body { "urls": [...], "tags": { "Sus_scrofa": 2 }, "operation": "add" | "remove" | "set" }
+                                    -> { "success": true, "modified": <n> }
+
+POST /gcp/files/delete
+  body { "urls": [...] }           -> { "success": true, "deleted": <n> }
+                                       // also removes S3 objects + thumbnails via AWS /ops
+
+POST /gcp/media/claim
+  body { "md5": "<md5>" }          -> records the signed-in user as the owner
+
+POST /gcp/tags/share
+  body { "url": "...", "email": "...", "operation": 1 | 0 }   // 1 = grant, 0 = revoke
+                                    -> grants/revokes tag-edit access to that user
 ```
 
-### 6.2 Query by species (presence, no count)
-
-```
-GET {GCP}/gcp/query/species?name=Sus_scrofa
-Returns:  [ MediaItem, ... ]   // files containing at least one Sus_scrofa
-```
-
-### 6.3 Query by thumbnail URL -> full-size URL
-
-```
-POST {GCP}/gcp/query/thumbnail
-Body:     { "url": "<thumbnail url>" }
-Returns:  { "url": "<full-size url>" }   // or null if not found
-```
-
-### 6.4 Query by image (upload a file, find files with the same species)
-
-```
-POST {GCP}/gcp/query/by-image      Content-Type: multipart/form-data
-Form field: image=<file>
-Returns:  [ MediaItem, ... ]
-Note: the uploaded query file MUST NOT be stored or added to the database.
-```
-
-### 6.5 Add / remove tags (bulk)
-
-```
-POST {GCP}/gcp/tags/update
-Body:     { "urls": [...], "tags": { "Sus_scrofa": 2 }, "operation": "set" }
-Returns:  { "success": true, "modified": <n> }
-```
-
-The frontend currently sends operation: "set" (replace the tag set). The assignment also specifies add (1) and remove (0) semantics — agree on the final encoding and keep frontend + function consistent.
-
-### 6.6 Delete files
-
-```
-POST {GCP}/gcp/files/delete
-Body:     { "urls": [...] }
-Returns:  { "success": true, "deleted": <n> }
-Effect:   remove the files, their thumbnails, and all DB entries.
-```
-
-### 6.7 List recent media (home page default view)
-
-```
-GET {GCP}/gcp/media/recent
-Returns:  [ MediaItem, ... ]
-```
-
-### MediaItem shape (returned by all list endpoints)
+### MediaItem shape (returned by every list endpoint)
 
 ```json
 {
   "id": "obs_8f3a91",
   "type": "image",                 // "image" | "video"
-  "url": "https://.../full.jpg",   // full-size media URL
+  "url": "https://.../full.jpg",   // full-size media URL (private; view via getViewUrl)
   "thumbnail": "https://.../thumb.jpg",
   "alt": "optional description",
   "tags": { "Sus_scrofa": 2 }      // species -> count
 }
 ```
 
-This is the single most important contract: every query endpoint returns a list of MediaItem (or, for thumbnail lookup, a single {url}). Match these field names exactly.
+## Authentication & JWT
 
-## Authentication & JWT (for GCP functions)
-
-- The frontend signs users in through Cognito and stores the OIDC tokens in sessionStorage.
-- Every API call includes Authorization: Bearer <id_token>.
-- GCP Cloud Functions must verify this JWT before serving a request:
-
-1. Fetch Cognito's public keys (JWKS): https://cognito-idp.us-east-1.amazonaws.com/<USER_POOL_ID>/.well-known/jwks.json
-2. Verify the token signature, iss, aud (client id), and expiry.
-3. Reject with HTTP 401 if invalid — the frontend will redirect to login on 401.
-
-This is the "secure cross-cloud token passing" the assignment requires.
+- The user signs in through Cognito; the OIDC tokens are kept in `sessionStorage`.
+- Every API call sends `Authorization: Bearer <id_token>`.
+- GCP Cloud Functions verify the token against the Cognito JWKS (signature, issuer, audience,
+  expiry) before serving, and return `401` if it is invalid — on which the SPA redirects to
+  login. This is the secure cross-cloud token passing the design relies on.
 
 ## CORS
 
-GCP functions are called from the browser, so they must return CORS headers allowing the frontend origin (http://localhost:5173 during dev, and the deployed origin later). Handle OPTIONS preflight and return:
+GCP functions are called from the browser, so they return CORS headers for the frontend origin
+(`http://localhost:5173` in dev) and handle the `OPTIONS` preflight:
 
 ```
-Access-Control-Allow-Origin: <frontend origin or *>
+Access-Control-Allow-Origin:  <frontend origin>
 Access-Control-Allow-Headers: Content-Type, Authorization
 Access-Control-Allow-Methods: GET, POST, OPTIONS
 ```
 
-## Frontend File Map
+## File map
 
 ```
 src/
-  api/
-    client.js              all API calls live here
-  components/
-    Nav.jsx                top bar: search box, image-search, subscribe button
-    UploadBand.jsx         drag-drop upload (Lambda A presigned PUT to S3)
-    MediaGrid.jsx          grid of cards
-    MediaCard.jsx          one item: edit-tags, delete, lightbox (thumbnail->full)
-    SubscriptionModal.jsx  subscribe popover (Lambda C)
-  pages/
-    Login.jsx              Cognito sign-in
-    Callback.jsx           OIDC redirect handler
-    Home.jsx               search orchestration + recent feed
-  config.js                reads env vars, exposes API_BASE + cognito config
-  styles/home.css          all UI styles
+  main.jsx        app entry (mounts React + the OIDC provider)
+  App.jsx         routes + auth wiring (pushes the signed-in user into the api client)
+  config.js       reads env vars -> Cognito config + API_BASE
+  api/client.js   all API calls (the api object above)
+  pages/          Login, Callback (OIDC redirect handler), Home (search + recent feed)
+  components/     Nav, UploadBand, MediaGrid, MediaCard, SubscriptionModal, …
+  lib/ utils/ data/   helpers and static data (e.g. species name mapping)
+  styles/         CSS
 ```
