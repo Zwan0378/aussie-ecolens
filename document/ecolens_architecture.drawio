@@ -17,7 +17,7 @@
         <mxCell id="u" value="End user" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=13;fontStyle=1;fontColor=#333333;">
           <mxGeometry x="600" y="20" width="140" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="spa" value="React SPA — Web UI" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#4285F4;fontSize=12;fontStyle=1;fontColor=#1A73E8;">
+        <mxCell id="spa" value="Browser: React SPA — Web UI" parent="1" vertex="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#4285F4;fontSize=12;fontStyle=1;fontColor=#1A73E8;">
           <mxGeometry x="598" y="90" width="144" height="46" as="geometry" />
         </mxCell>
 
@@ -174,17 +174,31 @@
           </mxGeometry>
         </mxCell>
 
-        <!-- Lambda media-url -> S3 Uploads (presign GET) -->
-        <mxCell id="emu2" parent="1" source="mu" target="s3u" edge="1" value="presign GET (orig + thumb)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <!-- Lambda media-url -> S3 Uploads (presign GET original) -->
+        <mxCell id="emu2" parent="1" source="mu" target="s3u" edge="1" value="presign GET original" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points"><mxPoint x="400" y="425" /><mxPoint x="114" y="425" /></Array>
           </mxGeometry>
         </mxCell>
 
-        <!-- Lambda ops -> S3 Thumbnails (delete) -->
-        <mxCell id="eopsS3" parent="1" source="ops" target="s3t" edge="1" value="delete (orig + thumb + dedup)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;">
+        <!-- Lambda media-url -> S3 Thumbnails (presign GET thumbnail) -->
+        <mxCell id="emu3" parent="1" source="mu" target="s3t" edge="1" value="presign GET thumbnail" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;dashed=1;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="414" y="560" /><mxPoint x="170" y="560" /><mxPoint x="170" y="634" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Lambda ops -> S3 Thumbnails (delete thumbnail + dedup marker) -->
+        <mxCell id="eopsS3" parent="1" source="ops" target="s3t" edge="1" value="delete thumbnail + dedup marker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points"><mxPoint x="568" y="700" /><mxPoint x="114" y="700" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Lambda ops -> S3 Uploads (delete original / full-size) -->
+        <mxCell id="eopsS3u" parent="1" source="ops" target="s3u" edge="1" value="delete original" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#277116;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="610" y="366" /><mxPoint x="610" y="730" /><mxPoint x="68" y="730" /><mxPoint x="68" y="489" /></Array>
           </mxGeometry>
         </mxCell>
 
@@ -210,12 +224,12 @@
         </mxCell>
 
         <!-- Cloud Function -> Firestore -->
-        <mxCell id="e11" parent="1" source="gcf" target="fs" edge="1" value="read / write" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4285F4;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <mxCell id="e11" parent="1" source="gcf" target="fs" edge="1" value="read / write / delete" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4285F4;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
         <!-- SPA -> Cloud Function (cross-cloud queries, RED) -->
-        <mxCell id="e12" parent="1" source="spa" target="gcf" edge="1" value="⑥ Queries (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
+        <mxCell id="e12" parent="1" source="spa" target="gcf" edge="1" value="⑥ Queries + tag edit + delete (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E24B4A;strokeWidth=2.5;endArrow=classic;endFill=1;fontSize=10;fontStyle=1;fontColor=#B41E1D;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points"><mxPoint x="900" y="113" /></Array>
           </mxGeometry>
