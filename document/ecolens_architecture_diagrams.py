@@ -49,7 +49,6 @@ with Diagram("Aussie EcoLens - Cloud Solution Architecture Diagram (C4 container
         sns = SNS("Amazon SNS\nEmail notifications")
         s3u = S3("Amazon S3\nOriginal media storage")
         s3t = S3("Amazon S3\nThumbnail storage")
-        s3m = S3("Amazon S3\nAI model storage")
 
         with Cluster("AWS Lambda functions"):
             la = Lambda("Upload service")
@@ -91,9 +90,7 @@ with Diagram("Aussie EcoLens - Cloud Solution Architecture Diagram (C4 container
     lops >> Edge(label="delete") >> s3t
     lops >> Edge(label="notify") >> sns
     lproc >> Edge(label="write thumbnail") >> s3t
-    lproc >> Edge(label="read model", style="dashed") >> s3m
     lproc >> Edge(label="notify (on upload)") >> sns
-    linf >> Edge(label="read model", style="dashed") >> s3m
     sns >> Edge(label="email") >> email
 
     # --- GCP internal + cross-cloud (red) ---

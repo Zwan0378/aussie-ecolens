@@ -28,7 +28,6 @@ service/container granularity (C4 container level). Not pure C4, not pure deploy
 | **Amazon SNS** | Email notifications |
 | **Amazon S3** | Original media storage |
 | **Amazon S3** | Thumbnail storage |
-| **Amazon S3** | AI model storage |
 
 **Boundary `AWS Lambda functions`** (service name shown once on the boundary; each box = role only):
 - **Upload service**
@@ -47,7 +46,7 @@ service/container granularity (C4 container level). Not pure C4, not pure deploy
 ### External
 - **Subscriber email**
 
-> 17 component boxes + 3 boundaries (`AWS Cloud`, `GCP Cloud`, and `AWS Lambda functions` inside AWS).
+> 16 component boxes + 3 boundaries (`AWS Cloud`, `GCP Cloud`, and `AWS Lambda functions` inside AWS).
 > All are real, deployed resources — nothing invented.
 
 ## 4. Connections
@@ -75,9 +74,7 @@ service/container granularity (C4 container level). Not pure C4, not pure deploy
 | Delete & notify → S3 Original + Thumbnail | delete |
 | Delete & notify → Amazon SNS | notify |
 | AI image & video processing → S3 Thumbnail storage | write thumbnail |
-| AI image & video processing → S3 AI model storage | read model ┄ |
 | AI image & video processing → Amazon SNS | notify (on upload) |
-| Query-by-image (AI inference) → S3 AI model storage | read model ┄ |
 | Amazon SNS → Subscriber email | email |
 | Search & data API → Cloud Firestore | read / write / delete |
 | Search & data API → Amazon API Gateway | delete / notify (forwards JWT) 🔴 |
@@ -101,7 +98,7 @@ dashed = JWT verification or read-only access
 ### Line classification
 - **🔴 Red (cross-cloud):** 5 ingest, 7 query-by-image, Search&data API→API Gateway (delete/notify),
   Search&data API→Cognito (verify).
-- **┄ Dashed (verify / read-only):** verify JWT (×2), read model (×2), issue view links.
+- **┄ Dashed (verify / read-only):** verify JWT (×2), issue view links.
 - **Solid (neutral):** everything else (1/2/3/6, 4 event, issue upload link, write thumbnail,
   notify, email, Firestore read/write/delete, the 4 API-GW→Lambda invokes).
 
