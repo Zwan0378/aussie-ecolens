@@ -77,6 +77,12 @@ def _delete_s3_objects(urls, md5s=None, user_auth=None):
         headers = {"Content-Type": "application/json"}
         if user_auth:
             headers["Authorization"] = user_auth
+        # Service-to-service secret so only the GCP backend (which has already run
+        # the owner/editor check) can reach /ops — an end-user can't call it
+        # directly to delete files they don't own. Same shared key as B<->GCP.
+        internal_key = os.environ.get("INTERNAL_API_KEY")
+        if internal_key:
+            headers["X-Internal-Key"] = internal_key
         resp = requests.post(
             AWS_OPS_API_URL,
             json={"action": "delete", "urls": urls or [], "md5s": md5s or []},
@@ -108,6 +114,11 @@ def _notify_species(species, ref=None, user_auth=None):
         headers = {"Content-Type": "application/json"}
         if user_auth:
             headers["Authorization"] = user_auth
+        # Service-to-service secret so only the GCP backend can reach /ops (same
+        # shared key as B<->GCP); blocks an end-user from calling /ops directly.
+        internal_key = os.environ.get("INTERNAL_API_KEY")
+        if internal_key:
+            headers["X-Internal-Key"] = internal_key
         resp = requests.post(
             AWS_OPS_API_URL,
             json={"action": "notify", "species": species, "ref": ref},

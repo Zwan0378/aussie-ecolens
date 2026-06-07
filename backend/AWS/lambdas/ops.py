@@ -18,6 +18,10 @@ THUMBNAILS_BUCKET = os.environ.get('THUMBNAILS_BUCKET', 'ecolens-thumbnails-jwan
 # Env-only: no hardcoded account id (an ARN embeds the AWS account, which differs
 # per deployment). delete needs no SNS; the notify path guards on this below.
 SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN')
+# Shared GCP<->AWS service secret. /ops only trusts callers that present it (the
+# GCP backend), so an authenticated end-user can't call /ops directly and bypass
+# GCP's owner/editor checks. Same key as B<->GCP ingest/inference.
+INTERNAL_API_KEY = os.environ.get('INTERNAL_API_KEY')
 
 
 def _resp(status, body):
@@ -90,10 +94,16 @@ def handle_notify(data):
 
 
 def lambda_handler(event, context):
-    # Auth is enforced upstream by the API Gateway Cognito JWT authorizer (GCP
-    # forwards the end-user's token), so this function is only ever reached for
-    # authenticated requests — same trust model as the other gateway-fronted
-    # Lambdas, which also do no in-code auth.
+    # Two layers: (1) the API Gateway Cognito authorizer authenticates the caller;
+    # (2) this in-code shared-secret check ensures only the GCP backend (which has
+    # already enforced the owner/editor check) can actually invoke /ops. Without
+    # it, any authenticated user could call /ops directly and delete / notify on
+    # resources they don't own. Fail-closed: no key configured -> reject.
+    headers = event.get('headers') or {}
+    provided = headers.get('x-internal-key') or headers.get('X-Internal-Key')
+    if not INTERNAL_API_KEY or provided != INTERNAL_API_KEY:
+        return _resp(403, {'error': 'forbidden'})
+
     raw = event.get('body') or ''
     if event.get('isBase64Encoded'):
         raw = base64.b64decode(raw).decode('utf-8')
