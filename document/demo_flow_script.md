@@ -21,6 +21,7 @@
 | Query-by-image (AI inference) | AWS Lambda (`ecolens-inference`) | 按图搜图专用的 ML 推理 |
 | Amazon S3 — Original media storage | S3 私有桶 | 存原图/原视频 |
 | Amazon S3 — Thumbnail storage | S3 私有桶 | 存缩略图 |
+| Amazon S3 — AI model storage | S3 私有桶 | 存 ML 模型（路径用 env 配置,可换模型不改代码） |
 | Amazon SNS — Email notifications | AWS SNS | 按标签订阅 → 发邮件 |
 | Cloud Functions — Search & data API | GCP Cloud Functions | GCP 这侧的 API:查询/改标签/删除入口 |
 | Cloud Firestore — Image database (tags & URLs) | GCP Firestore | 图片数据库:type / tags / 图片+缩略图 URL |
@@ -45,9 +46,8 @@
 → 对应 **2.1.1 上传 + dedup**。
 
 **4. New-file event**（S3 → AI image & video processing）
-> "S3 一收到新文件就**触发事件**,自动调用 AI 处理 Lambda。它做四件事:生成**缩略图**(保持比例+压缩,写进 Thumbnail storage)、视频**每秒抽 1 帧**、**加载 ML 模型**、跑 **ML 打标签**。"
+> "S3 一收到新文件就**触发事件**,自动调用 AI 处理 Lambda。它做四件事:生成**缩略图**(保持比例+压缩,写进 Thumbnail storage)、视频**每秒抽 1 帧**、**读模型**(read model ← AI model storage)、跑 **ML 打标签**。"
 → 对应 **2.1.2 缩略图/视频** + **2.1.3 ML 打标签**。
-> 💡 模型本身存在一个 S3 桶、运行时加载,**路径用 env 配置 → 换模型不改代码**(spec 4.1)。为让图简洁,**模型桶未画在图上**,被问到口头补充即可。
 
 **5. Save tags & links (X-Internal-Key)**（处理 Lambda → GCP Cloud Functions,**红线跨云**）
 > "处理完,把 type、tags、原图+缩略图 URL **跨云**写进 GCP 的 Firestore(经 Cloud Functions)。这条红线是服务间调用,用共享密钥 **X-Internal-Key** 保护(fail-closed)。同时若命中订阅,会 notify → SNS 发邮件。"
@@ -79,6 +79,7 @@
 | delete | Delete&notify → Original / Thumbnail S3 | 删原图+缩略图 (2.3.2) |
 | notify | Delete&notify → SNS | 手动**加**标签后通知 (2.3.3) |
 | write thumbnail | AI processing → Thumbnail S3 | 写缩略图 (2.1.2) |
+| read model（虚线） | AI processing / Query-by-image → Model S3 | 读 ML 模型（env 配置路径） |
 | notify (on upload) | AI processing → SNS | 上传打标签命中订阅时通知 (2.3.3) |
 | email | SNS → Subscriber email | 发邮件给订阅者 (2.3.3) |
 | read / write / delete | Cloud Functions → Firestore | GCP 读写删数据库 |
