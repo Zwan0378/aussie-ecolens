@@ -81,6 +81,34 @@ small *reserved concurrency* to cap abuse/cost.
 
 ---
 
+## Decision 3 — Keep `ops` (delete + notify) consolidated
+
+**Context.** `ops` performs two AWS-side operations the GCP backend delegates: deleting S3 objects
+(on file delete) and publishing SNS notifications (on manual tag-add). It branches on an `action`
+field (`delete` / `notify`). It is lightweight (128 MB), has **no public Function URL** (it sits
+behind the API Gateway Cognito authorizer), and both paths are synchronous.
+
+**Decision.** Keep them in **one** function — do **not** split (unlike `process-image`).
+
+**Rationale.** Splitting `ops` would only marginally tighten IAM (a delete-only role vs a
+publish-only role), at the cost of +1 function, +1 API Gateway route, +1 role, and another
+surface to test before the demo — **marginal benefit, no marks**. The factors that justified
+splitting `process-image` are **absent** here:
+
+| Factor | process-image (split) | ops (kept) |
+|---|---|---|
+| Heavy 3 GB container | yes | no (128 MB) |
+| Public Function URL | yes | **no** (behind API Gateway authorizer) |
+| Mixed sync/async | yes | no (both sync) |
+| IAM breadth | broad | already narrow (S3 delete + SNS publish) |
+| Blast radius | high | low |
+
+**Principle.** Apply single-responsibility **where the benefit is material**. `process-image`
+(heavy, public, mixed) → split; `ops` (light, gateway-protected) → keep. Consistent, not dogmatic.
+
+**Q&A line:** *"We split where it materially helps (the public, heavy ML function) and consolidated
+lightweight, gateway-protected ops — applying single-responsibility pragmatically, not dogmatically."*
+
 ## Q&A talking points (demo)
 
 - **"Why a public Function URL?"** → It's an internal cross-cloud service call authenticated by a
