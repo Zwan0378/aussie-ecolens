@@ -272,7 +272,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   const tagEntries = Object.entries(media.tags).sort(([, a], [, b]) => b - a)
   // Keep the card compact: show a few tags (scientific name + count; common in
   // the tooltip), collapse the rest behind "+N more" (full list in lightbox/edit).
-  const TAG_CAP = 3
+  const TAG_CAP = 2
   const visibleTags = tagEntries.slice(0, TAG_CAP)
   const hiddenTags = tagEntries.slice(TAG_CAP)
 
