@@ -5,6 +5,7 @@ import SpeciesSelect from './SpeciesSelect'
 
 function SubscriptionModal({ anchorRect, onClose }) {
   const [tags, setTags] = useState([])
+  const [existingTags, setExistingTags] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [subscribed, setSubscribed] = useState(false)
@@ -19,6 +20,22 @@ function SubscriptionModal({ anchorRect, onClose }) {
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false))
+
+    // Build the follow-able vocabulary: the model species (always offered by
+    // SpeciesSelect) PLUS any tag already used in the archive, so users can
+    // follow real custom tags — not just the 46 the tagger auto-detects. Fetch
+    // the full archive (not Home's possibly-filtered view) for the global tag
+    // set. Best-effort: on failure the picker still offers the 46 species.
+    api
+      .listRecent()
+      .then((media) => {
+        const set = new Set()
+        ;(media || []).forEach((m) =>
+          Object.keys(m.tags || {}).forEach((t) => set.add(t))
+        )
+        setExistingTags([...set])
+      })
+      .catch((err) => console.error(err))
   }, [])
 
   const handleSave = async () => {
@@ -68,8 +85,8 @@ function SubscriptionModal({ anchorRect, onClose }) {
       <div className="subs-popover" style={popoverStyle} onClick={(e) => e.stopPropagation()}>
         <h3 className="modal-title">Subscriptions</h3>
         <p className="modal-body">
-          Get an email whenever a new observation is tagged with a species you follow. Pick from the
-          list — these are the species the tagger can detect.
+          Get an email whenever a new observation is tagged with something you follow. Pick any
+          species the tagger detects, or a tag already used in the archive.
         </p>
 
         {loading ? (
@@ -80,7 +97,8 @@ function SubscriptionModal({ anchorRect, onClose }) {
               multiple
               value={tags}
               onChange={setTags}
-              placeholder="Search species to follow…"
+              extraOptions={existingTags}
+              placeholder="Search species or tags to follow…"
             />
           </div>
         )}
