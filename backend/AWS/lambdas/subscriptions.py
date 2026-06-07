@@ -2,7 +2,12 @@ import json
 import os
 import boto3
 
-SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:162923527008:ecolens-notifications')
+# Required: the SNS topic this function manages subscriptions on. No hardcoded
+# default — an ARN embeds the AWS account id (which differs per deployment), so a
+# stale default would silently target the wrong account. Fail fast if it is unset.
+SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN')
+if not SNS_TOPIC_ARN:
+    raise RuntimeError('SNS_TOPIC_ARN environment variable is required')
 
 sns = boto3.client('sns')
 

@@ -15,6 +15,12 @@ __pycache__/
 # Local feature-verification screenshots — kept local (handy as report evidence)
 *-verified.png
 
+# Any loose screenshot dropped in the repo ROOT (e.g. tagquery-lightbox.jpeg) —
+# never commit these. The architecture diagram lives under document/ so it is safe.
+/*.png
+/*.jpg
+/*.jpeg
+
 # Ad-hoc local test inputs (the tracked sample video under test_images/videos/ stays)
 test_images/*.JPG
 test_images/*.jpg

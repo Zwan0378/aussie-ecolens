@@ -15,7 +15,9 @@ s3 = boto3.client('s3')
 sns = boto3.client('sns')
 
 THUMBNAILS_BUCKET = os.environ.get('THUMBNAILS_BUCKET', 'ecolens-thumbnails-jwan-2026')
-SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:474504478093:ecolens-notifications')
+# Env-only: no hardcoded account id (an ARN embeds the AWS account, which differs
+# per deployment). delete needs no SNS; the notify path guards on this below.
+SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN')
 
 
 def _resp(status, body):
@@ -62,6 +64,9 @@ def handle_notify(data):
     """Publish SNS email notifications for species manually added via tag-edit
     (spec 4.4 "added or updated"). Per-species SNS FilterPolicy decides who is
     actually emailed, so we publish every added species unconditionally."""
+    if not SNS_TOPIC_ARN:
+        print('SNS_TOPIC_ARN not set — skipping notify')
+        return _resp(503, {'error': 'notifications not configured'})
     species = data.get('species') or []
     ref = data.get('ref') or 'an existing file'
     seen = set()

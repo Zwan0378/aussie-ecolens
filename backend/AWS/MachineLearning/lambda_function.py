@@ -17,7 +17,7 @@ from megadetector.detection import run_detector_batch
 
 MODELS_BUCKET = os.environ.get('MODELS_BUCKET', 'ecolens-models-zifan-2026')
 THUMBNAILS_BUCKET = os.environ.get('THUMBNAILS_BUCKET', 'ecolens-thumbnails-zifan-2026')
-SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:162923527008:ecolens-notifications')
+SNS_TOPIC_ARN = os.environ.get('SNS_TOPIC_ARN')  # no hardcoded account id; notifications skip+log if unset (see publish_notifications) — never crash the ML pipeline over a missing notification topic
 GCP_INGEST_URL = os.environ.get('GCP_INGEST_URL')
 INTERNAL_API_KEY = os.environ.get('INTERNAL_API_KEY')
 DETECTOR_KEY = os.environ.get('DETECTOR_KEY', 'mdv5a.pt')
@@ -283,6 +283,9 @@ def process_video(video_path):
 
 
 def publish_notifications(species_list, key):
+    if not SNS_TOPIC_ARN:
+        print('SNS_TOPIC_ARN not set — skipping species notifications')
+        return
     seen = set()
     for r in species_list:
         sp = r['species']
