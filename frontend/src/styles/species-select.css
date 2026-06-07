@@ -155,6 +155,16 @@
   z-index: 1300;
 }
 
+/* "+N more" chip on a card when its tag list is capped (opens the lightbox,
+   which lists every tag). */
+.card-tag-more {
+  cursor: pointer;
+  opacity: 0.65;
+}
+.card-tag-more:hover {
+  opacity: 1;
+}
+
 .sps-empty {
   padding: 12px 10px;
   font-size: 13px;

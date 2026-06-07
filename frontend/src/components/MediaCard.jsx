@@ -270,6 +270,11 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   }
 
   const tagEntries = Object.entries(media.tags).sort(([, a], [, b]) => b - a)
+  // Keep the card compact: show a few tags (scientific name + count; common in
+  // the tooltip), collapse the rest behind "+N more" (full list in lightbox/edit).
+  const TAG_CAP = 4
+  const visibleTags = tagEntries.slice(0, TAG_CAP)
+  const hiddenTags = tagEntries.slice(TAG_CAP)
 
   // Per-item permissions (mirrors the GCP backend; backend re-checks every write).
   const owned = isOwner(media)
@@ -320,22 +325,28 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
             {tagEntries.length === 0 ? (
               <span className="card-tag card-tag-empty">No tags</span>
             ) : (
-              tagEntries.map(([name, count]) => (
-                <span
-                  key={name}
-                  className="card-tag"
-                  title={commonToSci[name] ? `${commonToSci[name]} (${name})` : name}
-                >
-                  {commonToSci[name] ? (
-                    <>
-                      <i>{commonToSci[name]}</i> ({name})
-                    </>
-                  ) : (
-                    name
-                  )}{' '}
-                  · {count}
-                </span>
-              ))
+              <>
+                {visibleTags.map(([name, count]) => (
+                  <span
+                    key={name}
+                    className="card-tag"
+                    title={commonToSci[name] ? `${commonToSci[name]} (${name})` : name}
+                  >
+                    {commonToSci[name] ? <i>{commonToSci[name]}</i> : name} · {count}
+                  </span>
+                ))}
+                {hiddenTags.length > 0 && (
+                  <span
+                    className="card-tag card-tag-more"
+                    onClick={handleOpenLightbox}
+                    title={hiddenTags
+                      .map(([n]) => (commonToSci[n] ? `${commonToSci[n]} (${n})` : n))
+                      .join(', ')}
+                  >
+                    +{hiddenTags.length} more
+                  </span>
+                )}
+              </>
             )}
           </div>
           <div className="card-actions">
