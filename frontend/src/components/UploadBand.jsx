@@ -94,7 +94,7 @@ function UploadBand() {
           console.warn('Ownership claim failed (non-fatal):', claimErr)
         }
 
-        setUploadProgress(`✓ Uploaded ${file.name}`)
+        setUploadProgress(`✓ Uploaded ${file.name} — tagging…`)
         console.log('Uploaded:', { filename: file.name, key })
       } catch (err) {
         console.error('Upload error:', err)
