@@ -120,6 +120,29 @@
   font-weight: 500;
 }
 
+/* Scientific-primary two-line name: the scientific (Linnaean) binomial reads as
+   the main label (italic, per convention) with the common name beneath it. The
+   reverse of the old common-first layout. Shared by the dropdown + query rows. */
+.nm-sci {
+  font-size: 14px;
+  font-weight: 600;
+  font-style: italic;
+  color: #1a1815;
+}
+.nm-common {
+  font-size: 12px;
+  color: #8a8275;
+}
+.sps-option.is-selected .nm-sci,
+.sps-option.is-selected .nm-common {
+  color: #fff;
+}
+/* Selected chip: scientific (italic) first, common name after it (muted). */
+.sps-chip-sciname {
+  font-style: italic;
+  font-weight: 500;
+}
+
 .sps-empty {
   padding: 12px 10px;
   font-size: 13px;

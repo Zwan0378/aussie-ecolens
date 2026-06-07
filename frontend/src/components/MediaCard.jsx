@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { api, getViewUrl } from '../api/client'
-import { commonToSci, ALL_COMMON_NAMES } from '../data/species'
+import { commonToSci } from '../data/species'
 import { canEdit, canDelete, isOwner } from '../lib/ownership'
+import SpeciesSelect from './SpeciesSelect'
 
 // 1x1 transparent GIF — keeps the <img> sized by CSS (no broken-image icon)
 // during the brief moment before the presigned view URL resolves.
@@ -323,9 +324,16 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
                 <span
                   key={name}
                   className="card-tag"
-                  title={commonToSci[name] ? `${name} (${commonToSci[name]})` : name}
+                  title={commonToSci[name] ? `${commonToSci[name]} (${name})` : name}
                 >
-                  {name} · {count}
+                  {commonToSci[name] ? (
+                    <>
+                      <i>{commonToSci[name]}</i> ({name})
+                    </>
+                  ) : (
+                    name
+                  )}{' '}
+                  · {count}
                 </span>
               ))
             )}
@@ -392,15 +400,13 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               {editRows.map((row) => (
                 <div key={row.id} className="edit-tag-row">
                   <div className="edit-tag-namewrap">
-                    <input
-                      className="edit-input edit-tag-name"
-                      list="ecolens-species-list"
-                      value={row.name}
+                    <SpeciesSelect
+                      allowCustom
+                      value={row.name || null}
+                      onChange={(v) => setRowName(row.id, v || '')}
+                      exclude={editRows.filter((r) => r.id !== row.id).map((r) => r.name).filter(Boolean)}
                       placeholder="Species…"
-                      onChange={(e) => setRowName(row.id, e.target.value)}
-                      aria-label="Species name"
                     />
-                    {commonToSci[row.name] && <span className="edit-tag-sci">{commonToSci[row.name]}</span>}
                   </div>
                   <input
                     className="edit-input edit-tag-count-input"
@@ -427,12 +433,6 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
             <button className="edit-addrow-btn" onClick={addRow}>
               + Add species
             </button>
-
-            <datalist id="ecolens-species-list">
-              {ALL_COMMON_NAMES.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
 
             <div className="modal-actions">
               <button className="btn-pill btn-pill-secondary" onClick={handleCancelEdit} disabled={saving}>
@@ -573,7 +573,14 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               <div className="lightbox-tags">
                 {tagEntries.map(([name, count]) => (
                   <span key={name} className="lightbox-tag">
-                    {name} · {count}
+                    {commonToSci[name] ? (
+                      <>
+                        <i>{commonToSci[name]}</i> ({name})
+                      </>
+                    ) : (
+                      name
+                    )}{' '}
+                    · {count}
                   </span>
                 ))}
               </div>

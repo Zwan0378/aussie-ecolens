@@ -82,8 +82,8 @@ function QueryBuilder({ onRunQuery, onClose }) {
                 {tagSpecies.map((name) => (
                   <div key={name} className="qb-count-row">
                     <span className="qb-count-label">
-                      <span className="qb-count-common">{name}</span>
-                      {commonToSci[name] && <span className="qb-count-sci">{commonToSci[name]}</span>}
+                      <span className="nm-sci">{commonToSci[name] || name}</span>
+                      {commonToSci[name] && <span className="nm-common">{name}</span>}
                     </span>
                     <span className="qb-count-prefix">at least</span>
                     <input

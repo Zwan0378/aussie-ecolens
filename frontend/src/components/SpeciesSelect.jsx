@@ -2,8 +2,9 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { SPECIES_OPTIONS, commonToSci } from '../data/species'
 import '../styles/species-select.css'
 
-// Reusable species picker. Reads the canonical vocabulary, shows each option as
-// "common (Scientific name)", and emits the COMMON name(s). By default it only
+// Reusable species picker. Reads the canonical vocabulary, shows each option
+// scientific-name-first (italic) with the common name beneath, and emits the
+// COMMON name(s) (the backend accepts common OR scientific). By default it only
 // lets you pick a species the model knows; pass allowCustom to also offer the
 // typed text as a free-form tag — for manual tagging of species the model missed
 // or mislabelled (spec §4.3 manual tag edit). Used by the query builder, tag
@@ -108,8 +109,8 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
       >
         {!hideChips && selected.map((name) => (
           <span key={name} className="sps-chip">
-            {name}
-            {commonToSci[name] && <span className="sps-chip-sci">{commonToSci[name]}</span>}
+            <span className="sps-chip-sciname">{commonToSci[name] || name}</span>
+            {commonToSci[name] && <span className="sps-chip-sci">{name}</span>}
             <button
               type="button"
               className="sps-chip-remove"
@@ -161,8 +162,8 @@ function SpeciesSelect({ value, onChange, multiple = false, placeholder = 'Searc
                   <span className="sps-option-common">+ Use “{o.common}” as a custom tag</span>
                 ) : (
                   <>
-                    <span className="sps-option-common">{o.common}</span>
-                    <span className="sps-option-sci">{o.scientificDisplay}</span>
+                    <span className="nm-sci">{o.scientificDisplay}</span>
+                    <span className="nm-common">{o.common}</span>
                   </>
                 )}
               </div>
