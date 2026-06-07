@@ -102,12 +102,18 @@ def lambda_handler(event, context):
         return _response(200, {})
 
     try:
+        # Identity comes from the API Gateway-VERIFIED Cognito ID token, NOT the
+        # request body — otherwise any authenticated user could pass someone else's
+        # email and read / modify / unsubscribe their subscription (IDOR). The
+        # frontend may still include email in the body; it is ignored here.
+        claims = (event.get('requestContext', {}).get('authorizer', {})
+                       .get('jwt', {}).get('claims', {}))
+        email = claims.get('email')
+        if not email:
+            return _response(401, {'error': 'no verified email in token'})
+
         body = json.loads(event.get('body') or '{}')
         action = body.get('action')
-        email = body.get('email')
-
-        if not email:
-            return _response(400, {'error': 'email is required'})
 
         if action == 'get':
             return handle_get(email)
