@@ -157,6 +157,15 @@
 
 /* "+N more" chip on a card when its tag list is capped (opens the lightbox,
    which lists every tag). */
+/* Owner badge a touch larger, still left-aligned. Overridden here (higher
+   specificity) rather than in home.css, which currently holds another session's
+   footer work. */
+.card-actions .card-owner {
+  font-size: 13px;
+}
+
+/* "+N more" chip on a card when its tag list is capped (opens the lightbox,
+   which lists every tag). */
 .card-tag-more {
   cursor: pointer;
   opacity: 0.65;
