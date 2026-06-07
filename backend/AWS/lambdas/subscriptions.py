@@ -37,7 +37,10 @@ def get_subscribed_species(subscription_arn):
         return []
     try:
         policy = json.loads(policy_str)
-        return policy.get('species', [])
+        # '__none__' is the "match nothing" sentinel written when the user clears
+        # all tags (silenced but still subscribed) — never surface it as a followed
+        # species, or the UI would render a "__none__" chip.
+        return [s for s in policy.get('species', []) if s != '__none__']
     except Exception:
         return []
 
@@ -45,9 +48,13 @@ def get_subscribed_species(subscription_arn):
 def handle_get(email):
     arn = find_subscription(email)
     if arn is None or arn == 'PendingConfirmation':
-        return _response(200, {'tags': [], 'pending': arn == 'PendingConfirmation'})
+        return _response(200, {'tags': [], 'pending': arn == 'PendingConfirmation',
+                               'subscribed': False})
     species = get_subscribed_species(arn)
-    return _response(200, {'tags': species, 'pending': False})
+    # subscribed=True even with zero tags: the user may have cleared all species
+    # (silenced via the __none__ sentinel) yet still hold a confirmed subscription.
+    # The UI needs this to decide whether to offer "turn off all notifications".
+    return _response(200, {'tags': species, 'pending': False, 'subscribed': True})
 
 
 def handle_update(email, tags):
@@ -76,6 +83,19 @@ def handle_update(email, tags):
     return _response(200, {'success': True, 'tags': tags, 'pending': False})
 
 
+def handle_unsubscribe(email):
+    """Global opt-out: delete the user's SNS email subscription entirely. This is
+    the channel-level unsubscribe (CAN-SPAM / GDPR style), distinct from clearing
+    tags — which only silences delivery via a '__none__' FilterPolicy while keeping
+    the confirmed subscription. Idempotent: no subscription, or an unconfirmed
+    pending one (no real ARN to delete; it auto-expires), -> already unsubscribed."""
+    arn = find_subscription(email)
+    if arn in (None, 'PendingConfirmation'):
+        return _response(200, {'success': True, 'subscribed': False, 'tags': []})
+    sns.unsubscribe(SubscriptionArn=arn)
+    return _response(200, {'success': True, 'subscribed': False, 'tags': []})
+
+
 def lambda_handler(event, context):
     method = event.get('requestContext', {}).get('http', {}).get('method', '')
     if method == 'OPTIONS':
@@ -94,6 +114,8 @@ def lambda_handler(event, context):
         elif action == 'update':
             tags = body.get('tags', [])
             return handle_update(email, tags)
+        elif action == 'unsubscribe':
+            return handle_unsubscribe(email)
         else:
             return _response(400, {'error': 'invalid action'})
 

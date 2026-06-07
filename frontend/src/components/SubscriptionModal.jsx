@@ -7,11 +7,16 @@ function SubscriptionModal({ anchorRect, onClose }) {
   const [tags, setTags] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [subscribed, setSubscribed] = useState(false)
+  const [unsubscribing, setUnsubscribing] = useState(false)
 
   useEffect(() => {
     api
       .getSubscriptions()
-      .then((data) => setTags(data.tags || []))
+      .then((data) => {
+        setTags(data.tags || [])
+        setSubscribed(!!data.subscribed)
+      })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false))
   }, [])
@@ -26,6 +31,28 @@ function SubscriptionModal({ anchorRect, onClose }) {
       alert('Failed to save subscriptions. Please try again.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleUnsubscribe = async () => {
+    if (
+      !window.confirm(
+        'Turn off all email notifications? This unsubscribes your email entirely. ' +
+          'You can subscribe again anytime, but it will ask you to confirm your email once more.'
+      )
+    )
+      return
+    setUnsubscribing(true)
+    try {
+      await api.unsubscribe()
+      setTags([])
+      setSubscribed(false)
+      onClose()
+    } catch (err) {
+      console.error(err)
+      alert('Failed to turn off notifications. Please try again.')
+    } finally {
+      setUnsubscribing(false)
     }
   }
 
@@ -59,13 +86,43 @@ function SubscriptionModal({ anchorRect, onClose }) {
         )}
 
         <div className="modal-actions">
-          <button className="btn-pill btn-pill-secondary" onClick={onClose} disabled={saving}>
+          <button
+            className="btn-pill btn-pill-secondary"
+            onClick={onClose}
+            disabled={saving || unsubscribing}
+          >
             Cancel
           </button>
-          <button className="btn-pill btn-pill-primary" onClick={handleSave} disabled={saving || loading}>
+          <button
+            className="btn-pill btn-pill-primary"
+            onClick={handleSave}
+            disabled={saving || loading || unsubscribing}
+          >
             {saving ? 'Saving...' : 'Save'}
           </button>
         </div>
+
+        {subscribed && !loading && (
+          <button
+            type="button"
+            onClick={handleUnsubscribe}
+            disabled={saving || unsubscribing}
+            style={{
+              display: 'block',
+              margin: '14px auto 0',
+              background: 'none',
+              border: 'none',
+              padding: 4,
+              color: '#b42318',
+              fontSize: 13,
+              textDecoration: 'underline',
+              cursor: saving || unsubscribing ? 'default' : 'pointer',
+              opacity: saving || unsubscribing ? 0.6 : 1,
+            }}
+          >
+            {unsubscribing ? 'Turning off…' : 'Turn off all email notifications'}
+          </button>
+        )}
       </div>
     </div>,
     document.body

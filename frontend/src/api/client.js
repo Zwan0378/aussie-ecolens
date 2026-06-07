@@ -173,6 +173,15 @@ const realApi = {
       body: JSON.stringify({ action: 'update', email: getUserEmail(), tags }),
     }),
 
+  // Global opt-out: remove the SNS email subscription entirely (re-subscribing
+  // later requires confirming the email again). Distinct from clearing tags,
+  // which only silences delivery while keeping the confirmed subscription.
+  unsubscribe: () =>
+    apiCall(API_BASE.AWS_SUBS, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'unsubscribe', email: getUserEmail() }),
+    }),
+
   listRecent: () => apiCall('/gcp/media/recent'),
 }
 
