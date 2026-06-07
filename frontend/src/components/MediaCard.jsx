@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { api, getViewUrl } from '../api/client'
-import { commonToSci } from '../data/species'
+import { commonToSci, ALL_COMMON_NAMES } from '../data/species'
 import { canEdit, canDelete, isOwner } from '../lib/ownership'
-import SpeciesSelect from './SpeciesSelect'
 
 // 1x1 transparent GIF — keeps the <img> sized by CSS (no broken-image icon)
 // during the brief moment before the presigned view URL resolves.
@@ -400,13 +399,26 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               {editRows.map((row) => (
                 <div key={row.id} className="edit-tag-row">
                   <div className="edit-tag-namewrap">
-                    <SpeciesSelect
-                      allowCustom
-                      value={row.name || null}
-                      onChange={(v) => setRowName(row.id, v || '')}
-                      exclude={editRows.filter((r) => r.id !== row.id).map((r) => r.name).filter(Boolean)}
+                    {/* Scientific name shown as the prominent label; the editable
+                        field below holds the (common) tag you can freely rename. */}
+                    {commonToSci[row.name] && <span className="nm-sci">{commonToSci[row.name]}</span>}
+                    <input
+                      className="edit-input edit-tag-name"
+                      list={`ecolens-sp-${row.id}`}
+                      value={row.name}
                       placeholder="Species…"
+                      onChange={(e) => setRowName(row.id, e.target.value)}
+                      aria-label="Species name"
                     />
+                    {/* Autocomplete excludes species already used in OTHER rows,
+                        so you can't pick a duplicate. */}
+                    <datalist id={`ecolens-sp-${row.id}`}>
+                      {ALL_COMMON_NAMES.filter(
+                        (n) => !editRows.some((r) => r.id !== row.id && r.name === n)
+                      ).map((n) => (
+                        <option key={n} value={n} />
+                      ))}
+                    </datalist>
                   </div>
                   <input
                     className="edit-input edit-tag-count-input"
