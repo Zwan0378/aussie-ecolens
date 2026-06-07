@@ -18,39 +18,6 @@ The system is deliberately split across **two cloud providers**:
 - **GCP** — the metadata database (Firestore) and all query / tag-edit / delete APIs
   (Cloud Functions).
 
-## Architecture
-
-The full diagram, drawn with official cloud-provider icons, is in
-[document/ecolens_architecture.drawio](document/ecolens_architecture.drawio).
-
-```
-                          +---------------------+
-                          |   React SPA (Vite)  |
-                          +----------+----------+
-                                     |  Cognito OIDC login -> JWT (sent on every request)
-              +----------------------+------------------------+
-              v  AWS                                           v  GCP
-  +---------------------------------------+      +-------------------------------------+
-  | Cognito         sign-up/in/out, JWT   |      | Cloud Function "gcp-api"            |
-  | API Gateway     JWT authorizer (edge) |      |   verifies JWT via Cognito JWKS     |
-  |   /upload-url   Lambda A presign+dedup |      |   query: by tags (AND + counts)     |
-  |   /media-url    presigned GET (view)   |      |   query: by species                 |
-  |   /ops          delete S3 + SNS notify |<-----|   query: by thumbnail URL           |
-  |   /subscriptions Lambda C  SNS subs    | JWT  |   query: by uploaded image           |
-  | S3   uploads / thumbnails / models     |      |   tags: bulk add / remove tags      |
-  | SNS  email notifications               |      |   files: delete                     |
-  | Lambda B (container)                   |----->| Firestore  metadata (type/tags/URLs)|
-  |   dedup, thumbnail, ML tag, video 1fps | write|                                     |
-  |   + query-by-image inference           |      |                                     |
-  +---------------------------------------+      +-------------------------------------+
-
-Cross-cloud links (the multi-cloud design):
-  * SPA       -> GCP        : Cognito JWT, verified via JWKS (multi-pool)
-  * Lambda B  -> GCP        : writes tag results to Firestore (service shared key, fail-closed)
-  * GCP       -> Lambda B   : query-by-image inference (service shared key, fail-closed)
-  * GCP       -> AWS /ops   : delete & notify, forwarding the end-user's Cognito JWT
-```
-
 ## Features
 
 ### Accounts
