@@ -79,7 +79,7 @@
 | delete | Delete&notify → Original / Thumbnail S3 | 删原图+缩略图 (2.3.2) |
 | notify | Delete&notify → SNS | 手动**加**标签后通知 (2.3.3) |
 | write thumbnail | AI processing → Thumbnail S3 | 写缩略图 (2.1.2) |
-| read model（虚线） | AI processing / Query-by-image → Model S3 | 读 ML 模型（env 配置路径） |
+| read model（虚线） | AI processing → Model S3 | 读 ML 模型（env 配置路径；inference 也用到,图上简化为 1 条） |
 | notify (on upload) | AI processing → SNS | 上传打标签命中订阅时通知 (2.3.3) |
 | email | SNS → Subscriber email | 发邮件给订阅者 (2.3.3) |
 | read / write / delete | Cloud Functions → Firestore | GCP 读写删数据库 |

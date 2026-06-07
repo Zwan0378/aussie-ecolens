@@ -93,7 +93,6 @@ with Diagram("Aussie EcoLens - Cloud Solution Architecture Diagram (C4 container
     lproc >> Edge(label="write thumbnail") >> s3t
     lproc >> Edge(label="read model", style="dashed") >> s3m
     lproc >> Edge(label="notify (on upload)") >> sns
-    linf >> Edge(label="read model", style="dashed") >> s3m
     sns >> Edge(label="email") >> email
 
     # --- GCP internal + cross-cloud (red) ---
