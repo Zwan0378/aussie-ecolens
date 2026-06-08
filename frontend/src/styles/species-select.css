@@ -277,6 +277,11 @@
 /* Thumbnail-URL lookup (rubric 2.2.2): paste/pick a thumbnail URL -> full URL */
 .tl-card {
   max-width: 480px;
+  /* Never let the lookup card grow past the viewport: long content (e.g. a
+     mapped URL) scrolls inside the card instead of pushing the Close button
+     off-screen, so the modal can always be scrolled and closed. */
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
 }
 
 .tl-pick,

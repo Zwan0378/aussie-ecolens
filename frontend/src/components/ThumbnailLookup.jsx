@@ -110,19 +110,11 @@ function ThumbnailLookup({ onClose }) {
         {result && (
           <div className="tl-result">
             <div className="tl-result-label">Full-size image URL</div>
-            {result.preview ? (
-              <a
-                className="tl-url"
-                href={result.preview}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Open the full-size image in a new tab"
-              >
-                {result.preview}
-              </a>
-            ) : (
-              <code className="tl-url">{result.fullUrl}</code>
-            )}
+            {/* Show the stable canonical URL — that's the 2.2.2 mapping answer.
+                The presigned link (result.preview) is huge and ephemeral, so it
+                stays behind the preview/"Open full image" link below rather than
+                as a 1,500-char wall of text that overflows the modal. */}
+            <code className="tl-url">{result.fullUrl}</code>
             {result.preview && (
               <a
                 className="tl-preview-link"
@@ -136,10 +128,10 @@ function ThumbnailLookup({ onClose }) {
               </a>
             )}
             <p className="tl-note">
-              A short-lived signed link (valid ~1h) to the full-size image. The
-              storage bucket is private (least-privilege): only signed-in users
-              can generate such a link, so the original is never publicly exposed
-              — while logged-in users can both view and download it.
+              This is the stored full-size image URL mapped to that thumbnail. The
+              storage bucket is private (least-privilege), so it opens through the
+              short-lived signed link above (valid ~1h) — only signed-in users can
+              generate one, so the original is never publicly exposed.
             </p>
           </div>
         )}
