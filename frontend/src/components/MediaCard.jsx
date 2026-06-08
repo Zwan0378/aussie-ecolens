@@ -317,7 +317,17 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
               </span>
             </>
           ) : (
-            <img src={thumbSrc || BLANK_IMG} alt={media.alt} loading="lazy" />
+            <img
+              src={thumbSrc || BLANK_IMG}
+              alt={media.alt}
+              loading="lazy"
+              onError={(e) => {
+                // Belt-and-suspenders: if a presigned URL fails at load time
+                // (e.g. expiry / clock skew), swap to the transparent
+                // placeholder so the card never shows a broken-image icon.
+                if (e.currentTarget.src !== BLANK_IMG) e.currentTarget.src = BLANK_IMG
+              }}
+            />
           )}
         </div>
         <div className="card-body">

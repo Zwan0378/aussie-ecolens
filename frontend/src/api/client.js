@@ -88,24 +88,37 @@ async function apiCall(endpoint, options = {}) {
 
 // Resolve a stored (private) S3 object URL into a short-lived viewable URL via
 // the presign endpoint, so the media buckets can stay private. Cached per URL
-// (presigned URLs are valid ~1h). Falls back to the stored URL on any error —
-// which still works while a bucket is public — so display never hard-breaks.
+// (presigned URLs are valid ~1h).
+//
+// Retries with short backoff: a whole grid of thumbnails fires its presign
+// requests at once on first paint, and the presign Lambda can cold-start —
+// a single transient failure used to leave that card blank for the whole
+// session (no retry). On total failure we return null (NOT the stored private
+// URL, which the browser can't open → broken-image icon), so the <img> shows
+// its transparent placeholder instead.
 const _viewCache = new Map()
+const _delay = (ms) => new Promise((r) => setTimeout(r, ms))
 export async function getViewUrl(stableUrl) {
   if (!stableUrl || !API_BASE.AWS_MEDIA) return stableUrl
   const hit = _viewCache.get(stableUrl)
   if (hit && hit.exp > Date.now()) return hit.url
-  try {
-    const res = await apiCall(API_BASE.AWS_MEDIA, {
-      method: 'POST',
-      body: JSON.stringify({ url: stableUrl }),
-    })
-    const presigned = res?.url || stableUrl
-    _viewCache.set(stableUrl, { url: presigned, exp: Date.now() + 50 * 60 * 1000 })
-    return presigned
-  } catch {
-    return stableUrl
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await apiCall(API_BASE.AWS_MEDIA, {
+        method: 'POST',
+        body: JSON.stringify({ url: stableUrl }),
+      })
+      const presigned = res?.url
+      if (presigned) {
+        _viewCache.set(stableUrl, { url: presigned, exp: Date.now() + 50 * 60 * 1000 })
+        return presigned
+      }
+    } catch {
+      // transient — fall through to backoff + retry
+    }
+    if (attempt < 2) await _delay(300 * (attempt + 1))
   }
+  return null
 }
 
 const realApi = {
