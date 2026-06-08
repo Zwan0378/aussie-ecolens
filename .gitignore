@@ -26,3 +26,15 @@ test_images/*.JPG
 test_images/*.jpg
 test_images/*.jpeg
 test_images/*.png
+
+# AI agent internal working notes (same kind as CLAUDE.md) — do NOT push to the shared (graded) repo
+AGENTS.md
+
+# Internal design working-notes — feeds the report/Q&A but contains candid self-critique; keep local
+document/note.md
+
+# Local ML test sample images (~75MB) — not needed by the deployed app or the submission
+backend/AWS/MachineLearning/images/
+
+# Diagram working artifacts + generator scripts — the final report figure is document/Digram.png
+doc/
