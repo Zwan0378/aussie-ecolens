@@ -382,6 +382,27 @@
   flex-shrink: 0;
 }
 
+/* Post-upload poll hint: a gentle pulse + leading dot so the multi-second wait
+   for the async pipeline reads as "working", not "stuck". */
+.section-meta-processing {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  animation: meta-pulse 1.4s ease-in-out infinite;
+}
+.section-meta-processing::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@keyframes meta-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
 /* ─── Browse / filter bar (Recent view) ─── */
 .browse-bar {
   display: flex;

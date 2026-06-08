@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { api } from '../api/client'
 import { md5OfFile } from '../lib/md5'
 
-function UploadBand() {
+function UploadBand({ onUploaded }) {
   const [isUploading, setIsUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [uploadProgress, setUploadProgress] = useState('')
@@ -45,6 +45,10 @@ function UploadBand() {
   }
 
   const uploadFiles = async (files) => {
+    // How many files actually landed in S3 this batch (duplicates + failures
+    // don't count). Drives the post-upload poll in Home: nothing to wait for if
+    // every file was a skipped duplicate.
+    let uploaded = 0
     for (const file of files) {
       try {
         // Pre-upload dedup gate (rubric 3.1 "clear feedback on deduplication"):
@@ -94,6 +98,7 @@ function UploadBand() {
           console.warn('Ownership claim failed (non-fatal):', claimErr)
         }
 
+        uploaded++
         setUploadProgress(`✓ Uploaded ${file.name} — tagging…`)
         console.log('Uploaded:', { filename: file.name, key })
       } catch (err) {
@@ -101,6 +106,11 @@ function UploadBand() {
         setUploadProgress(`✗ Failed: ${err.message}`)
       }
     }
+
+    // Kick off the archive poll so the new media appears on its own once the
+    // async pipeline (thumbnail + ML tagging + DB insert) finishes — no manual
+    // refresh. Only when something genuinely new went up.
+    if (uploaded > 0) onUploaded?.(uploaded)
 
     setTimeout(() => {
       setIsUploading(false)

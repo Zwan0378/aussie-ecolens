@@ -8,6 +8,14 @@ import { isOwner } from '../lib/ownership'
 import { downscaleImage } from '../utils/image'
 import '../styles/home.css'
 
+// Backoff schedule for the post-upload poll (ms to WAIT before each attempt,
+// cumulative ~60s). Sized to the measured pipeline latency: nothing lands before
+// ~8-9s even warm, so the first poll waits 10s rather than firing into a
+// guaranteed-empty archive; cold starts (~25-30s) are caught by attempts 3-4;
+// the long tail / S3 retries by the 60s cap. Hit-and-stop means a warm upload
+// usually resolves on the very first poll, so the later delays rarely run.
+const POLL_DELAYS = [10000, 6000, 8000, 9000, 12000, 15000]
+
 function Home() {
   const [searchQuery, setSearchQuery] = useState('')
   const [activeQuery, setActiveQuery] = useState('')
@@ -20,9 +28,19 @@ function Home() {
   const [speciesFilter, setSpeciesFilter] = useState(null)
   const [ownerFilter, setOwnerFilter] = useState('all') // 'all' | 'mine'
   const imageModeRef = useRef(false)
+  // True while a post-upload poll is waiting for the pipeline to finish — drives
+  // the "processing…" hint so the 10s+ wait never looks like a dead UI.
+  const [processing, setProcessing] = useState(false)
+  const pollRef = useRef(null) // active poll's cancel token ({ cancelled })
+  const isRecentViewRef = useRef(true) // latest isRecentView, read inside the poll
 
   useEffect(() => {
     loadRecent()
+  }, [])
+
+  // Stop any in-flight poll if the page unmounts (avoids setState-after-unmount).
+  useEffect(() => () => {
+    if (pollRef.current) pollRef.current.cancelled = true
   }, [])
 
   useEffect(() => {
@@ -48,6 +66,54 @@ function Home() {
         setError('Failed to load media.')
       })
       .finally(() => setLoading(false))
+  }
+
+  // After an upload, poll the archive until the new media has been processed and
+  // inserted, then surface it on its own — no manual refresh (the pipeline is
+  // async: thumbnail + ML tagging + DB insert take seconds). `expected` is how
+  // many genuinely-new files went up (UploadBand excludes duplicates).
+  //
+  // Only runs on the archive view: if the user is mid-search when their upload
+  // lands we leave their results untouched — the new item is in the archive when
+  // they return to it (loadRecent reloads fresh). The archive list has no time
+  // order, so we detect new items by id-diff against a pre-upload snapshot and
+  // prepend them so they're visible at the top, not buried mid-list.
+  const pollForNewMedia = (expected) => {
+    if (!isRecentViewRef.current) return // don't disrupt an active search
+
+    if (pollRef.current) pollRef.current.cancelled = true // supersede a prior poll
+    const token = { cancelled: false }
+    pollRef.current = token
+
+    const knownIds = new Set(media.map((m) => m.id))
+    setProcessing(true)
+    let attempt = 0
+
+    const stop = () => {
+      if (pollRef.current === token) pollRef.current = null
+      setProcessing(false)
+    }
+
+    const tick = async () => {
+      if (token.cancelled) return
+      try {
+        const data = await api.listRecent()
+        if (token.cancelled) return
+        const fresh = data.filter((m) => !knownIds.has(m.id))
+        if (fresh.length > 0 && isRecentViewRef.current) {
+          // New items first, the rest after — full list, deduped by id.
+          const rest = data.filter((m) => !fresh.some((f) => f.id === m.id))
+          setMedia([...fresh, ...rest])
+        }
+        if (fresh.length >= expected) return stop() // hit-and-stop
+      } catch {
+        // transient — keep polling on the schedule
+      }
+      if (attempt >= POLL_DELAYS.length) return stop() // give up past the cap
+      setTimeout(tick, POLL_DELAYS[attempt++])
+    }
+
+    setTimeout(tick, POLL_DELAYS[attempt++])
   }
 
   const handleDelete = (deletedId) => {
@@ -156,6 +222,7 @@ function Home() {
   // The browse bar + filters only apply on the landing (Recent) view; searches
   // show their own result set untouched.
   const isRecentView = !activeQuery && !imageSearch
+  isRecentViewRef.current = isRecentView // keep the poll's view-check current
 
   // How many of the loaded items are mine (drives the "Yours" toggle; always
   // over the full set so the count is stable whether or not the filter is on).
@@ -238,16 +305,22 @@ function Home() {
       />
 
       <main className="container page-top">
-        <UploadBand />
+        <UploadBand onUploaded={pollForNewMedia} />
 
         <header className="section-header">
           <h2 className="section-title">{getSectionTitle()}</h2>
-          {!loading && isRecentView && media.length > 0 && (
-            <span className="section-meta">
-              {filterActive
-                ? `${displayedMedia.length} of ${media.length} observations`
-                : `${media.length} observations · ${speciesCount} species`}
+          {processing && isRecentView ? (
+            <span className="section-meta section-meta-processing">
+              Processing new upload — auto-refreshing…
             </span>
+          ) : (
+            !loading && isRecentView && media.length > 0 && (
+              <span className="section-meta">
+                {filterActive
+                  ? `${displayedMedia.length} of ${media.length} observations`
+                  : `${media.length} observations · ${speciesCount} species`}
+              </span>
+            )
           )}
         </header>
 
