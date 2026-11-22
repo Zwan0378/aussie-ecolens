@@ -1,13 +1,6 @@
 # Playwright test artifacts
 .playwright-mcp/
 
-# Local reference docs
-FIT5225_2026_S1_A2.md
-FIT5225_2026_S1_A2_Marking_Rubric.md
-
-# Local notes
-CLAUDE.md
-
 # Python bytecode caches
 __pycache__/
 *.pyc
@@ -25,9 +18,6 @@ test_images/*.JPG
 test_images/*.jpg
 test_images/*.jpeg
 test_images/*.png
-
-# Local notes
-AGENTS.md
 
 # Local design notes
 document/note.md
