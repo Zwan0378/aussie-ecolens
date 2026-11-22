@@ -14,7 +14,7 @@ export const cognitoConfig = {
   redirect_uri: `${window.location.origin}/callback`,
   response_type: "code",
   scope: "email openid phone",
-  // spec §3: an unauthenticated user is redirected to the SIGN-UP page to register
+  // An unauthenticated user is redirected to the SIGN-UP page to register
   // a new account. We override the OIDC metadata so signinRedirect() targets the
   // Cognito Hosted-UI /signup endpoint instead of the default /oauth2/authorize
   // (sign-in) view. /signup accepts the SAME OAuth params, so the auth-code + PKCE

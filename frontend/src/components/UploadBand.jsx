@@ -51,7 +51,7 @@ function UploadBand({ onUploaded }) {
     let uploaded = 0
     for (const file of files) {
       try {
-        // Pre-upload dedup gate (rubric 3.1 "clear feedback on deduplication"):
+        // Pre-upload dedup gate (clear feedback on duplicates):
         // hash the file and let get-upload-url look up the dedup/{md5} marker, so
         // a known duplicate gets a synchronous "skipped" message AND is never
         // re-uploaded to S3. md5 is null on any failure/oversize -> the backend

@@ -594,7 +594,7 @@
 .card:hover .card-media img,
 .card:hover .card-media video { transform: scale(1.06); }
 
-/* Play badge over video cards (videos have no thumbnail per spec §4.3). */
+/* Play badge over video cards (videos have no thumbnail). */
 .card-media-badge {
   position: absolute;
   bottom: 12px;
@@ -1192,7 +1192,7 @@
 .nav-img-search-2nd {
   right: 42px;
 }
-/* third icon button (thumbnail-URL -> full-image lookup, rubric 2.2.2) sits to
+/* third icon button (thumbnail-URL -> full-image lookup) sits to
    the left of the query builder. Without this it falls back to right: 8px and
    overlaps the image-search button (hiding both the chain icon and the image
    button's click target). */
@@ -1307,7 +1307,7 @@
 }
 
 /* "View full resolution" — opens instantly on the thumbnail, fetches the
-   full-size original on demand (rubric 2.2.2 thumbnail->full, spec §4.3). */
+   full-size original on demand. */
 .lightbox-fullbtn {
   display: inline-flex;
   align-items: center;

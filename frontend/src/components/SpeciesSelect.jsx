@@ -7,7 +7,7 @@ import '../styles/species-select.css'
 // COMMON name(s) (the backend accepts common OR scientific). By default it only
 // lets you pick a species the model knows; pass allowCustom to also offer the
 // typed text as a free-form tag — for manual tagging of species the model missed
-// or mislabelled (spec §4.3 manual tag edit). Used by the query builder, tag
+// or mislabelled. Used by the query builder, tag
 // edit, bulk edit, and subscriptions.
 //
 // Props:

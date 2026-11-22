@@ -5,7 +5,7 @@ import SpeciesSelect from './SpeciesSelect'
 import { commonToSci } from '../data/species'
 import { canEdit, canDelete } from '../lib/ownership'
 
-// Bulk actions over the selected cards (rubric 3.3 + 2.3.1 binary ops). One API
+// Bulk actions over the selected cards (binary add/remove ops). One API
 // call carries many urls: { urls:[...], tags, operation } with operation 1=add,
 // 0=remove; delete sends the same url list to api.deleteFiles.
 function BulkActionBar({ items, onClear, onDelete, onUpdate }) {

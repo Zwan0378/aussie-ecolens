@@ -1,6 +1,6 @@
 // Dependency-free MD5 over raw bytes -> lowercase hex.
 //
-// WHY this exists (rubric 3.1 + 2.1.1): the backend dedup marker is keyed by
+// WHY this exists: the backend dedup marker is keyed by
 // `dedup/{md5}` where md5 = Python hashlib.md5(file_bytes).hexdigest()
 // (see backend/AWS/MachineLearning/lambda_function.py: compute_md5/is_duplicate).
 // To give the user *synchronous* "duplicate, skipped" feedback BEFORE uploading,
@@ -166,7 +166,7 @@ export const MD5_SELFTEST_OK =
 // Compute the MD5 of a File/Blob, or null on ANY problem (self-test failed,
 // oversized, read error) so the upload path can fail open. maxBytes caps memory
 // for the synchronous browser hash; above it we skip the gate (backend still
-// dedups post-upload), so large videos never hang the demo.
+// dedups post-upload), so large videos never hang the upload.
 export async function md5OfFile(file, maxBytes = 32 * 1024 * 1024) {
   try {
     if (!MD5_SELFTEST_OK) return null

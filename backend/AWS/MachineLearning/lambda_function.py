@@ -35,8 +35,7 @@ RESAMPLE = getattr(Image, 'Resampling', Image).LANCZOS
 CLASSES = ['Alectura_lathami', 'Antechinus_agilis', 'Bos_taurus', 'Burhinus_grallarius', 'Canis_familiaris', 'Chalcophaps_longirostris', 'Colluricincla_harmonica', 'Corcorax_melanorhamphos', 'Dacelo_novaeguineae', 'Dama_dama', 'Eopsaltria_australis', 'Felis_catus', 'Geopelia_humeralis', 'Gymnorhina_tibicen', 'Homo_sapiens', 'Isoodon_macrourus', 'Lepus_europaeus', 'Macropus_giganteus', 'Menura_novaehollandiae', 'Mus_musculus', 'Oryctolagus_cuniculus', 'Perameles_nasuta', 'Pitta_versicolor', 'Rattus', 'Rattus_fuscipes', 'Rattus_rattus', 'Strepera_graculina', 'Sus_scrofa', 'Tachyglossus_aculeatus', 'Thylogale_stigmatica', 'Trichosurus_caninus', 'Trichosurus_cunninghami', 'Trichosurus_vulpecula', 'Varanus_varius', 'Vombatus_ursinus', 'Vulpes_vulpes', 'Wallabia_bicolor', 'Canis_dingo', 'Capra_hircus', 'Casuarius_casuarius', 'Heteromyias_cinereifrons', 'Hypsiprymnodon_moschatus', 'Megapodius_reinwardt', 'Notamacropus_rufogriseus', 'Orthonyx_spaldingii', 'Uromys_caudimaculatus']
 
 # Scientific -> common name, applied once at the AWS boundary so Firestore, SNS,
-# and queries all speak human-friendly names (rubric 2.2.1 examples are common
-# names). Canonical source: backend/shared/species_names.json (kept 1:1 with
+# and queries all speak human-friendly common names. Canonical source: backend/shared/species_names.json (kept 1:1 with
 # CLASSES above). Canis_familiaris -> "domestic dog" and Canis_dingo -> "dingo"
 # deliberately resolve a debated taxonomy (labels.txt labelled both "dingo").
 SCI_TO_COMMON = {
@@ -246,7 +245,7 @@ def extract_video_frames(video_path):
 
 
 def process_video(video_path):
-    # Per the tutor's official ruling: for a video, the tag count for species X
+    # For a video, the tag count for species X
     # is the MAXIMUM per-frame box count of X across all extracted (1 fps)
     # frames — not the sum across frames, not the unique-individual count.
     # Example: frame1 has Sus_scrofa=4, frame2 has Sus_scrofa=1 -> Sus_scrofa=4.
@@ -325,7 +324,7 @@ def post_to_gcp(payload):
 
 def handle_inference_http(event):
     """Function URL handler: run ML on an uploaded image and return the detected
-    species, storing nothing (query-by-image, rubric 2.2.3). Delete/notify used to
+    species, storing nothing (query-by-image). Delete/notify used to
     live here too but moved to the dedicated `ecolens-ops` function behind the API
     Gateway Cognito authorizer (no public endpoint)."""
     headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
@@ -352,7 +351,7 @@ def handle_inference_http(event):
     try:
         species = detect_and_classify(tmp)
     finally:
-        # Query-by-image must not persist the query file (rubric 2.2.3).
+        # Query-by-image must not persist the query file.
         if os.path.exists(tmp):
             os.remove(tmp)
 

@@ -3,11 +3,10 @@ import { createPortal } from 'react-dom'
 import { api, getViewUrl } from '../api/client'
 import '../styles/species-select.css'
 
-// Rubric 2.2.2 "Find files based on the thumbnail's URL": paste a thumbnail URL
+// Find files based on a thumbnail's URL: paste a thumbnail URL
 // and get the corresponding full-size image URL back. The lightbox already calls
 // this same endpoint on every card click (MediaCard.handleOpenLightbox); this is
-// the explicit, demo-friendly entry point so the thumbnail-URL -> full-URL
-// mapping can be shown directly during the demo (protects 4.1.2).
+// the explicit entry point for the thumbnail-URL -> full-URL mapping.
 function ThumbnailLookup({ onClose }) {
   const [url, setUrl] = useState('')
   const [items, setItems] = useState([]) // archive items, to pick a real thumbnail URL from
@@ -51,7 +50,7 @@ function ThumbnailLookup({ onClose }) {
         setError('No full-size image is mapped to that thumbnail URL.')
         return
       }
-      // The mapping result (fullUrl) is what rubric 2.2.2 asks for. Buckets are
+      // The mapping result (fullUrl) is the answer. Buckets are
       // private, so presign before previewing — but show the stable mapped URL.
       const preview = await getViewUrl(fullUrl)
       setResult({ fullUrl, preview })

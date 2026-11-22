@@ -9,8 +9,7 @@ COGNITO_REGION = os.environ.get("COGNITO_REGION", "us-east-1")
 
 # Accept tokens from one OR MORE Cognito user pools.
 # Format: comma-separated "poolId:appClientId" pairs.
-# Default includes the original (zifan) pool AND jwan's self-deployed pool,
-# so every teammate's login works without breaking anyone else.
+# Default includes two pools, so logins from either pool keep working.
 # Override with the COGNITO_POOLS env var if needed.
 _DEFAULT_POOLS = (
     "us-east-1_TaE6LNK4o:ru3vqmbc34dohpjrcqjfh7heu,"

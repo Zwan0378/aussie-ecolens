@@ -4,7 +4,7 @@ import { commonToSci } from '../data/species'
 // Client-side browse/filter bar for the landing (Recent observations) view.
 // Purely presentational: Home owns the data + filter state and derives the
 // counts/chips, so this never touches the API — toggling is instant and adds no
-// new failure modes to the demo.
+// new failure modes.
 const TYPES = [
   { key: 'all', label: 'All' },
   { key: 'image', label: 'Images' },

@@ -52,7 +52,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
   const shareBtnRef = useRef(null)
   const rowIdRef = useRef(0)
 
-  // Videos have no thumbnail (spec §4.3: images return thumbnail URLs, videos
+  // Videos have no thumbnail (images return thumbnail URLs, videos
   // return full URLs). Render them as <video> instead of a broken <img>.
   const isVideo = media.type === 'video'
 
@@ -116,7 +116,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
         editTags[n] = Number.isNaN(c) || c < 1 ? 1 : c
       })
 
-      // Translate the edit into the rubric 2.3.1 binary operations: removed keys
+      // Translate the edit into binary operations: removed keys
       // -> operation 0, new/changed keys -> operation 1 (the backend SETs the
       // count on add, so a renamed tag is just "remove old + add new", and a
       // changed count is just another add).
@@ -239,7 +239,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
     setFullUrl(null)
     // Images open instantly on the (already-loaded) thumbnail; the heavy
     // full-size original is fetched on demand via handleViewOriginal, so a click
-    // doesn't pull a multi-MB file just to glance (spec §4.3 bandwidth note).
+    // doesn't pull a multi-MB file just to glance.
     // Videos have no thumbnail to preview, so load their full URL right away.
     if (isVideo) {
       setLoadingFull(true)
@@ -253,8 +253,8 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
     }
   }
 
-  // "View full resolution": map the thumbnail URL -> full-size image URL (rubric
-  // 2.2.2), presign it (private bucket), then swap the preview for the original.
+  // "View full resolution": map the thumbnail URL -> full-size image URL,
+  // presign it (private bucket), then swap the preview for the original.
   const handleViewOriginal = async () => {
     setLoadingFull(true)
     try {
@@ -500,7 +500,7 @@ function MediaCard({ media, onDelete, onUpdate, selected = false, onToggleSelect
                 className="edit-input share-email-input"
                 type="email"
                 value={shareEmail}
-                placeholder="teammate@example.com"
+                placeholder="name@example.com"
                 onChange={(e) => setShareEmail(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddEditor()}
               />

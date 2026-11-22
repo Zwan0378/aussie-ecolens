@@ -1,6 +1,6 @@
 // Derived views over the canonical species vocabulary
 // (backend/shared/species_names.json — keys are the 46 ML model classes).
-// ONE table feeds backend translation, this dropdown, and the report appendix.
+// ONE table feeds backend translation and this dropdown.
 import speciesData from '@shared/species_names.json'
 
 // "Vombatus_ursinus" -> "Vombatus ursinus"

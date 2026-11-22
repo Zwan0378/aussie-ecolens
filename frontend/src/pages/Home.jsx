@@ -157,7 +157,7 @@ function Home() {
     setError('')
     try {
       // Shrink large photos so the GCP->AWS Lambda hop stays under the 6 MB
-      // synchronous-invoke limit (the query file is never stored — rubric 2.2.3).
+      // synchronous-invoke limit (the query file is never stored).
       const resized = await downscaleImage(file)
       const formData = new FormData()
       formData.append('image', resized)
@@ -402,7 +402,7 @@ function Home() {
               <path d="M17.5 6.5h.01" />
               <path d="M12 16c-3 0-5-2-5-4.5 0-1.5 1-2.5 2-2.5s1.5.5 3 .5 2-.5 3-.5 2 1 2 2.5c0 2.5-2 4.5-5 4.5" />
             </svg>
-            Aussie EcoLens · FIT5225 2026 S1
+            Aussie EcoLens
           </div>
           <div>Multi-cloud · AWS + GCP · Serverless</div>
         </footer>

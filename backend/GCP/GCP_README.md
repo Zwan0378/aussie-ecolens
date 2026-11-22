@@ -59,7 +59,7 @@ openable links — the SPA views media through the AWS `media-url` presign endpo
 - **User APIs** (recent, query, tag update, delete, by-image) require a Cognito id token:
   `Authorization: Bearer <id_token>`. `auth.py` checks the signature, issuer, audience and
   expiry against the Cognito JWKS, and supports **multiple pools** (via `COGNITO_POOLS`) so
-  different members' pools are all accepted without code changes. An invalid token returns 401
+  several pools can be accepted without code changes. An invalid token returns 401
   and the SPA redirects to login.
 - **Internal calls** — the `/gcp/internal/media` ingest from Lambda B, and the calls GCP makes
   back to AWS — are authenticated with the shared `INTERNAL_API_KEY`, not a user JWT.

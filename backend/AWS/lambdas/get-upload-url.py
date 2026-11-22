@@ -35,7 +35,7 @@ def lambda_handler(event, context):
         if not filename:
             return error_response(400, 'filename is required')
 
-        # Pre-upload dedup gate (rubric 2.1.1 + 3.1): if the client sent the
+        # Pre-upload dedup gate: if the client sent the
         # file's checksum and we have already processed that exact content,
         # tell the UI it's a duplicate and do NOT issue a presigned URL — so the
         # duplicate is never stored in S3 (saves storage) and the user gets

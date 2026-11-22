@@ -5,8 +5,8 @@ import { useAuth } from 'react-oidc-context'
 // (the combined sign-in / sign-up page) — no extra click. Self sign-up is enabled
 // on the pool (email + given_name + family_name, with email verification), so new
 // users create an account there and returning users sign in.
-// spec §3: block unauthenticated access + redirect; the Hosted UI is the login /
-// sign-up page (the spec explicitly allows using the Hosted UI).
+// Block unauthenticated access + redirect; the Hosted UI is the login /
+// sign-up page.
 function Login() {
   const auth = useAuth()
 

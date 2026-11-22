@@ -1,7 +1,5 @@
 # Aussie EcoLens — Multi-Cloud Serverless Wildlife Platform
 
-**Group project · Monash University**
-
 Aussie EcoLens is a multi-cloud, serverless platform for uploading, auto-tagging,
 searching, and subscribing to Australian wildlife media (images and videos).
 

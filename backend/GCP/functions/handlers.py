@@ -64,7 +64,7 @@ def _shrink_for_inference(raw):
 def _delete_s3_objects(urls, md5s=None, user_auth=None):
     """Cross-cloud delete: ask the AWS ops function to remove the S3 objects (full
     images + thumbnails) AND the dedup markers (dedup/{md5}) so a delete clears
-    storage too, not just Firestore (rubric 2.3.2). Clearing the dedup marker is
+    storage too, not just Firestore. Clearing the dedup marker is
     what lets a re-upload of a previously-deleted file be processed again instead
     of silently skipped as a duplicate. Auth: forwards the end-user's Cognito JWT
     so the AWS API Gateway authorizer validates it before the ops Lambda runs."""
@@ -326,8 +326,7 @@ def claim_media(request):
 
 def share_media(request):
     """Owner-only: grant (operation 1) or revoke (operation 0) another user's
-    permission to EDIT a file's tags, by email. Delete stays owner-only. The
-    tutor's "users should have the option to share / allow others to edit"."""
+    permission to EDIT a file's tags, by email. Delete stays owner-only."""
     if request.method == "OPTIONS":
         return handle_options()
 

@@ -175,7 +175,7 @@ def delete_media_by_urls(urls, caller=None):
     """Delete matching Firestore docs and return (count, s3_targets, md5s) where
     s3_targets is the list of S3 object URLs (full image + thumbnail) and md5s is
     the list of content checksums, both of which the caller should also remove
-    from storage so a delete is complete (rubric 2.3.2). The md5s let AWS clear
+    from storage so a delete is complete. The md5s let AWS clear
     each file's dedup marker, so re-uploading a deleted file is not silently
     skipped as a duplicate. Owner-only: items the caller doesn't own are skipped
     (unowned/legacy items stay deletable by anyone)."""

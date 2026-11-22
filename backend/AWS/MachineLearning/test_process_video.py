@@ -1,4 +1,4 @@
-"""Standalone unit test for the tutor's "max per-frame count" ruling.
+"""Standalone unit test for the video "max per-frame count" rule.
 
 Runs without AWS / GCP / the ML model — directly exercises the math inside the
 fixed `process_video` by monkey-patching the helpers it calls. Each scenario
@@ -81,7 +81,7 @@ import lambda_function as lf
 
 def run_scenario(name, frames_results, expected_tags):
     """Drive the fixed process_video math by stubbing the bits that need files
-    or ML, then check the resulting tag counts match the tutor's ruling."""
+    or ML, then check the resulting tag counts match the max per-frame rule."""
     saved_extract = lf.extract_video_frames
     saved_detect = lf.detect_and_classify
     saved_remove = os.remove
@@ -109,21 +109,21 @@ def run_scenario(name, frames_results, expected_tags):
     print(f'[{flag}] {name}')
     print(f'       returned list length     = {len(species_list)}')
     print(f'       tags_from_species_list   = {tags}')
-    print(f'       tutor-ruling expectation = {expected_tags}')
+    print(f'       expected tags            = {expected_tags}')
     if not ok:
         print('       MISMATCH')
     return ok
 
 
 def main():
-    """The tutor's authoritative ruling: tag count for a species in a video is
+    """Video tag rule: tag count for a species in a video is
     the MAXIMUM per-frame box count of that species across all extracted frames."""
     results = []
 
-    # 1. Tutor's worked example. Frame 1 = 4 wild boars, frame 2 = 1 wild boar
+    # 1. Worked example. Frame 1 = 4 wild boars, frame 2 = 1 wild boar
     #    => Sus_scrofa = 4
     results.append(run_scenario(
-        "Tutor's worked example: Sus_scrofa 4 + 1 -> 4",
+        "Worked example: Sus_scrofa 4 + 1 -> 4",
         frames_results=[
             [{'species': 'Sus_scrofa', 'confidence': 0.95, 'detection_conf': 0.95}] * 4,
             [{'species': 'Sus_scrofa', 'confidence': 0.90, 'detection_conf': 0.90}] * 1,

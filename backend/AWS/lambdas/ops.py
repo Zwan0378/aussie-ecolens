@@ -43,7 +43,7 @@ def _parse_s3_url(url):
 def handle_delete(data):
     """Delete S3 objects (full images + thumbnails) for the given URLs, and clear
     the dedup marker dedup/{md5} for each, so a delete truly removes the file from
-    storage and the dedup ledger (rubric 2.3.2). Idempotent + best-effort."""
+    storage and the dedup ledger. Idempotent + best-effort."""
     deleted = []
     for url in (data.get('urls') or []):
         bucket, key = _parse_s3_url(url)

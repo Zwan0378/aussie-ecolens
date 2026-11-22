@@ -2,8 +2,7 @@
 //
 // Why: query-by-image goes frontend -> GCP -> AWS Lambda (synchronous invoke),
 // whose request payload is hard-capped at 6 MB. base64 inflates the body ~33%,
-// so a photo larger than ~4.5 MB makes the GCP->Lambda hop 413 (rubric 2.2.3
-// "API successfully accepts a file"). Species detection does not need full
+// so a photo larger than ~4.5 MB makes the GCP->Lambda hop 413. Species detection does not need full
 // resolution, so we shrink to `maxDim` and re-encode JPEG. The canvas uses
 // high-quality (LANCZOS-like) resampling. The GCP backend repeats this shrink
 // as a safety net for non-UI callers; doing it here also saves upload bandwidth.

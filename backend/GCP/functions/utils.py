@@ -42,7 +42,7 @@ def tags_from_species_list(species_list):
 
 # --- Scientific <-> common name translation (DB stores the SCIENTIFIC name) ---
 # Storage is the canonical scientific (Linnaean) name; we translate at the GCP
-# boundary so the frontend + spec queries keep speaking common names. Fail-safe:
+# boundary so the frontend and queries keep speaking common names. Fail-safe:
 # if the bundled map can't be read, both helpers fall back to identity (tags are
 # stored/returned exactly as sent) — degraded, but never a crash. This file is a
 # deploy-bundled copy of backend/shared/species_names.json (GCP deploys with

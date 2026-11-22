@@ -7,7 +7,7 @@ notifications. The GCP half (Firestore + query APIs) is documented in
 
 All resources live in region **us-east-1**. Account-specific values (account id, bucket
 names, Cognito ids, the cross-cloud shared key) are supplied through environment variables and
-are never committed — each team member can deploy the stack into their own account.
+are never committed, so the stack can be deployed into any account.
 
 ## Architecture
 
@@ -190,5 +190,3 @@ role this tight; do not attach broad managed policies.
   image).
 - Redeploying in another account: choose globally-unique bucket names and update every
   function's environment variables and the frontend `.env.local` accordingly.
-- On AWS Academy, lab credentials rotate on each restart — re-run `aws configure` before any
-  CLI / Docker operation, and avoid "Reset Lab" (it wipes deployed resources).

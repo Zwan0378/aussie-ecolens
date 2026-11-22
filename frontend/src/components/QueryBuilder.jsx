@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import SpeciesSelect from './SpeciesSelect'
 import { commonToSci } from '../data/species'
 
-// Select-based query builder (rubric 3.2 "complex queries"). Users pick species
+// Select-based query builder for complex queries. Users pick species
 // from the dropdown (or type a custom tag) and the builder emits either:
 //   { tags: { wombat: 2, magpie: 1 } }   -> searchByTags (logical AND + counts)
 //   { species: 'wombat' }                -> searchBySpecies (at least one)
