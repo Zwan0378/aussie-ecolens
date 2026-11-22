@@ -49,7 +49,8 @@ backend/AWS/
     lambda_function.py  Lambda B — container handler (pipeline + inference)
     Dockerfile          Lambda B container build
     config.yaml         ML parameters    labels.txt  species classes
-    batch.py            local ML demo    images/     sample images
+    batch.py            local ML demo
+    test_process_video.py  unit test for video frame tag counting
     README.md           ML model notes / local run
   iam/
     ops-role-policy.json, ops-role-trust.json   example least-privilege role

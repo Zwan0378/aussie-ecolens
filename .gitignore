@@ -1,40 +1,39 @@
-# Playwright MCP test artifacts (screenshots, console/network logs)
+# Playwright test artifacts
 .playwright-mcp/
 
-# Course reference docs (spec + rubric) — kept local only; teammates have their own copies
+# Local reference docs
 FIT5225_2026_S1_A2.md
 FIT5225_2026_S1_A2_Marking_Rubric.md
 
-# Internal assistant working notes — do NOT push to the shared (graded) repo
+# Local notes
 CLAUDE.md
 
 # Python bytecode caches
 __pycache__/
 *.pyc
 
-# Local feature-verification screenshots — kept local (handy as report evidence)
+# Local verification screenshots
 *-verified.png
 
-# Any loose screenshot dropped in the repo ROOT (e.g. tagquery-lightbox.jpeg) —
-# never commit these. The architecture diagram lives under document/ so it is safe.
+# Loose screenshots in the repo root (the architecture diagram lives in document/)
 /*.png
 /*.jpg
 /*.jpeg
 
-# Ad-hoc local test inputs (the tracked sample video under test_images/videos/ stays)
+# Ad-hoc local test inputs (the sample video under test_images/videos/ stays tracked)
 test_images/*.JPG
 test_images/*.jpg
 test_images/*.jpeg
 test_images/*.png
 
-# AI agent internal working notes (same kind as CLAUDE.md) — do NOT push to the shared (graded) repo
+# Local notes
 AGENTS.md
 
-# Internal design working-notes — feeds the report/Q&A but contains candid self-critique; keep local
+# Local design notes
 document/note.md
 
-# Local ML test sample images (~75MB) — not needed by the deployed app or the submission
+# Local ML test sample images (~75MB)
 backend/AWS/MachineLearning/images/
 
-# Diagram working artifacts + generator scripts — the final report figure is document/Digram.png
+# Diagram working files
 doc/

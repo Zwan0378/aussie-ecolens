@@ -1,6 +1,6 @@
 # Aussie EcoLens — Multi-Cloud Serverless Wildlife Platform
 
-**FIT5225 2026 S1 · Assignment 2**
+**Group project · Monash University**
 
 Aussie EcoLens is a multi-cloud, serverless platform for uploading, auto-tagging,
 searching, and subscribing to Australian wildlife media (images and videos).
@@ -17,6 +17,10 @@ The system is deliberately split across **two cloud providers**:
   (Lambda), the authenticated API edge (API Gateway), and email notifications (SNS).
 - **GCP** — the metadata database (Firestore) and all query / tag-edit / delete APIs
   (Cloud Functions).
+
+## Architecture
+
+![Aussie EcoLens multi-cloud architecture](document/Digram.png)
 
 ## Features
 
@@ -67,7 +71,7 @@ The system is deliberately split across **two cloud providers**:
 ## Repository layout
 
 ```
-FIT5225_A2/
+aussie-ecolens/
   backend/
     AWS/
       Backend-README.md            AWS deployment guide
@@ -78,7 +82,9 @@ FIT5225_A2/
         subscriptions.py           Lambda C — SNS subscription management (per-species filter)
       MachineLearning/
         lambda_function.py         Lambda B — container: S3 pipeline + query-by-image inference
-        Dockerfile, config.yaml, labels.txt, images/   ML build assets & samples
+        batch.py                   local demo of the detect -> crop -> classify pipeline
+        test_process_video.py      unit test for video frame tag counting
+        Dockerfile, config.yaml, labels.txt   ML build assets
         README.md                  ML model notes / local run
       iam/                         least-privilege IAM policy + trust documents
     GCP/
@@ -88,13 +94,17 @@ FIT5225_A2/
         handlers.py                query, tag-edit and delete handlers
         firestore_service.py       Firestore data access
         auth.py                    Cognito JWKS multi-pool JWT verification
+        utils.py                   CORS, URL helpers, species -> tag conversion
+        test_firestore.py          Firestore service tests
         species_names.json         scientific -> common name mapping
     shared/                        shared assets (species name mapping)
   frontend/
     Frontend-README.md             frontend architecture + GCP API contract
     src/                           React SPA (api/ components/ pages/ lib/ utils/ styles/)
+    vercel.json                    SPA rewrites for Vercel hosting
   document/
-    ecolens_architecture.drawio    multi-cloud architecture diagram (official icons)
+    Digram.png                     multi-cloud architecture diagram
+  test_images/videos/              sample video for testing the video pipeline
   README.md                        this file
 ```
 
@@ -114,23 +124,24 @@ FIT5225_A2/
 
 ## Getting started
 
-The cloud backend (AWS + GCP) is already deployed, so to run the app you only need to start
-the React frontend and point it at the cloud resources. For the frontend architecture and the
+The app is a React frontend backed by serverless services on AWS and GCP. To run it, deploy
+the cloud backend first (see [Deploy the cloud backend](#deploy-the-cloud-backend)), then start
+the frontend and point it at your cloud resources. For the frontend architecture and the
 full GCP API contract, see [frontend/Frontend-README.md](frontend/Frontend-README.md).
 
 ### Prerequisites
 
 - Node.js 20+ and npm
 - A modern web browser
-- *(Only if you want to redeploy the cloud backend yourself)* AWS CLI, Google Cloud SDK,
+- For the cloud backend: an AWS account, a Google Cloud project, AWS CLI, Google Cloud SDK,
   Docker, and Python 3.12 — see the backend guides linked below.
 
 ### Run the web app
 
 1. Clone this repository and enter the frontend folder:
    ```bash
-   git clone <repository-url>
-   cd FIT5225_A2/frontend
+   git clone https://github.com/Zwan0378/aussie-ecolens.git
+   cd aussie-ecolens/frontend
    ```
 2. Install dependencies:
    ```bash
@@ -140,19 +151,15 @@ full GCP API contract, see [frontend/Frontend-README.md](frontend/Frontend-READM
    ```bash
    cp .env.example .env.local
    ```
-   `.env.local` holds the Cognito, AWS API and GCP API settings. It is git-ignored — the
-   values for our deployed stack are shared with the teaching team in the report and during
-   the demo (they are never committed to this repository).
+   `.env.local` holds the Cognito, AWS API and GCP API settings. It is git-ignored, so real
+   values are never committed.
 4. Start the development server:
    ```bash
    npm run dev
    ```
-5. Open the printed URL (http://localhost:5173) and sign in.
+5. Open the printed URL (http://localhost:5173), then create an account or sign in.
 
-> A demo/test account is provided to the teaching team directly — in the team report and
-> during the live demo. Credentials are intentionally **not** committed to this repository.
-
-### Redeploy the cloud backend (optional)
+### Deploy the cloud backend
 
 - **AWS** — [backend/AWS/Backend-README.md](backend/AWS/Backend-README.md)
 - **GCP** — [backend/GCP/GCP_README.md](backend/GCP/GCP_README.md)
@@ -167,7 +174,3 @@ full GCP API contract, see [frontend/Frontend-README.md](frontend/Frontend-READM
 - IAM roles are scoped per function (least privilege) across both clouds.
 - Service-to-service cross-cloud calls use a fail-closed shared secret, so a missing or
   wrong key is always rejected.
-
----
-
-*Source code: private GitHub repository, shared with the FIT5225 teaching team.*

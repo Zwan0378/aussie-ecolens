@@ -19,6 +19,7 @@ functions/
   firestore_service.py  Firestore read / write / query helpers
   auth.py               Cognito JWT verification (multi-pool JWKS)
   utils.py              CORS, URL helpers, species → tag conversion
+  test_firestore.py     Firestore service tests
   species_names.json    scientific → common name mapping
   requirements.txt
 ```
@@ -33,7 +34,10 @@ Collection `media`, one document per stored file:
   "url": "https://<bucket>.s3.amazonaws.com/uploads/file.jpg",
   "thumbnail": "https://<bucket>.s3.amazonaws.com/thumbnails/file.jpg",
   "md5": "abc123",
-  "tags": { "Sus_scrofa": 2, "Felis_catus": 1 }
+  "tags": { "Sus_scrofa": 2, "Felis_catus": 1 },
+  "owner_sub": "cognito-user-sub",
+  "owner_email": "owner@example.com",
+  "editors": ["friend@example.com"]
 }
 ```
 
@@ -44,6 +48,8 @@ Collection `media`, one document per stored file:
 | `thumbnail` | thumbnail URL |
 | `md5` | deduplication hash |
 | `tags` | species → occurrence count |
+| `owner_sub` / `owner_email` | uploader recorded by `claim`; only the owner can delete |
+| `editors` | emails the owner shared tag-edit access with |
 
 The S3 buckets are private, so these URLs are canonical identifiers rather than directly
 openable links — the SPA views media through the AWS `media-url` presign endpoint.

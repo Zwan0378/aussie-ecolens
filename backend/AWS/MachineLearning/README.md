@@ -25,13 +25,14 @@ batch.py             local demo of the detect → crop → classify pipeline
 Dockerfile           Lambda B container build
 config.yaml          local pipeline parameters (paths, LOWER_CONF, SNIP_SIZE)
 labels.txt           supported species classes
-images/              sample images for the local demo
+test_process_video.py  unit test for video frame tag counting (no AWS or model needed)
 ```
 
 ## Run locally
 
 Requires Python 3.12. Install the dependencies, then place the two model weight files
-(`mdv5a.pt`, `model.pt`) in this folder (they are not committed):
+(`mdv5a.pt`, `model.pt`) in this folder and put some camera-trap images in an `images/` folder
+here (neither is committed):
 
 ```bash
 python -m pip install megadetector tqdm

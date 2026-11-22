@@ -24,7 +24,7 @@ cp .env.example .env.local   # then fill in your cloud resource values
 npm run dev                  # http://localhost:5173
 ```
 
-`.env.local` is git-ignored — each member fills in their own cloud resource URLs;
+`.env.local` is git-ignored — fill in your own cloud resource URLs;
 `.env.example` is the committed template. Never commit real credentials or URLs.
 
 ### Environment variables
@@ -135,11 +135,11 @@ POST /gcp/tags/share
 
 ## CORS
 
-GCP functions are called from the browser, so they return CORS headers for the frontend origin
-(`http://localhost:5173` in dev) and handle the `OPTIONS` preflight:
+GCP functions are called from the browser, so they return CORS headers for any origin and
+handle the `OPTIONS` preflight:
 
 ```
-Access-Control-Allow-Origin:  <frontend origin>
+Access-Control-Allow-Origin:  *
 Access-Control-Allow-Headers: Content-Type, Authorization
 Access-Control-Allow-Methods: GET, POST, OPTIONS
 ```
@@ -156,4 +156,5 @@ src/
   components/     Nav, UploadBand, MediaGrid, MediaCard, SubscriptionModal, …
   lib/ utils/ data/   helpers and static data (e.g. species name mapping)
   styles/         CSS
+vercel.json       rewrites every route to index.html for Vercel hosting
 ```
